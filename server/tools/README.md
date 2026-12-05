@@ -198,3 +198,33 @@ The binding test layers are listed in [`docs/wikilint.md`](../../docs/wikilint.m
 
 Implementation is not deployment approval. Build, migration, rollback, and live
 acceptance must be handled separately against the selected Outline revision.
+
+## `search_lines`: literal line search
+
+A read-only tool (same scope as `list_documents`, so existing read-only keys
+get it unchanged) that finds literal text in published pages and returns the
+matching lines with context in one call.
+
+- Input: `query` (2–200 characters, literal, case-insensitive, never a
+  pattern), optional `collectionId` and/or `documentId` (the page and its
+  subtree), `includeArchived`, `contextLines` (default 2, max 10),
+  `offset`/`limit` (default 20, max 50) and `maxMatchesPerDocument`
+  (default 10, max 50). Each returned line is cut to about 400 characters
+  around the match.
+- Output: JSON `{ results, nextOffset? }`; each result holds the page `id`,
+  `title`, `url`, `matches` (`{ line, text, before[], after[] }`) and a
+  `truncated` flag. There is no total count. `nextOffset` is the position of
+  the next unexamined page in a stable order; pass it as `offset` to continue,
+  and its absence means the scan is complete. One call examines at most 250
+  candidate pages, so a rare query may need several calls.
+- Candidates come from the same authorization path as `list_documents`
+  (`searchForUser`), and every page also passes the `read` policy.
+- Line numbers count the lines of the markdown that `fetch` returns. Matching
+  runs on that markdown, not on the `text` column, which is deprecated and not
+  guaranteed to equal it.
+
+Use it instead of `list_documents` + `fetch` when you need the exact line, such
+as a value, a command or a setting, rather than the page, or when the text only
+occurs inside a path or a link URL, which `list_documents` (word-based search)
+does not index. Use `list_documents` to find pages by topic, and `fetch` for
+the whole page.

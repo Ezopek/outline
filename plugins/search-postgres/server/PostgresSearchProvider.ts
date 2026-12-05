@@ -551,6 +551,9 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
       }
     }
 
+    // Keeps offset paging stable when the sort column has ties.
+    order.push(["id", "ASC"]);
+
     return { attributes, replacements, order };
   }
 
