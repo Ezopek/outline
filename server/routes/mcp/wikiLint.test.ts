@@ -116,6 +116,7 @@ const ALL_TOOLS = [
   "update_comment",
   "delete_comment",
   "list_documents",
+  "search_lines",
   "list_collection_documents",
   "create_document",
   "move_document",
@@ -132,6 +133,7 @@ const READ_TOOLS = [
   "list_collections",
   "list_comments",
   "list_documents",
+  "search_lines",
   "list_collection_documents",
   "list_templates",
   "fetch",
@@ -752,6 +754,7 @@ describe("registration and discovery", () => {
       ["documents:read", "collections:read"],
       [
         "list_documents",
+        "search_lines",
         "list_collections",
         "list_collection_documents",
         "fetch",
@@ -761,7 +764,7 @@ describe("registration and discovery", () => {
     [
       "documents:read",
       ["documents:read"],
-      ["list_documents", "fetch", "lint_document"],
+      ["list_documents", "search_lines", "fetch", "lint_document"],
     ],
     [
       "/api/documents.info",
@@ -773,6 +776,7 @@ describe("registration and discovery", () => {
       WIKI_ROUTES,
       [
         "list_documents",
+        "search_lines",
         "list_collections",
         "list_collection_documents",
         "lint_wiki",
@@ -797,12 +801,12 @@ describe("registration and discovery", () => {
     [
       "/api/documents.list and /api/collections.list",
       ["/api/documents.list", "/api/collections.list"],
-      ["list_documents", "list_collections"],
+      ["list_documents", "search_lines", "list_collections"],
     ],
     [
       "/api/documents.list and /api/collections.documents",
       ["/api/documents.list", "/api/collections.documents"],
-      ["list_documents", "list_collection_documents"],
+      ["list_documents", "search_lines", "list_collection_documents"],
     ],
     [
       "/api/collections.list and /api/collections.documents",

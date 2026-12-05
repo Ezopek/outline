@@ -23,6 +23,7 @@ import { collectionTools } from "@server/tools/collections";
 import { commentTools } from "@server/tools/comments";
 import { documentTools } from "@server/tools/documents";
 import { fetchTool } from "@server/tools/fetch";
+import { searchLinesTool } from "@server/tools/searchLines";
 import { templateTools } from "@server/tools/templates";
 import { userTools } from "@server/tools/users";
 import { iconNamesResourceUri } from "@server/tools/util";
@@ -153,6 +154,7 @@ function createMcpServer(scopes: string[], guidance?: string): McpServer {
   commentTools(server, scopes);
   documentTools(server, scopes);
   fetchTool(server, scopes);
+  searchLinesTool(server, scopes);
   templateTools(server, scopes);
   userTools(server, scopes);
   wikiLintTools(server, scopes);
