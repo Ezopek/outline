@@ -61,6 +61,12 @@ no base filter).
    `ezop` ruleset allows it). A rebase merge would flatten the merge commit, so it is never
    used for a sync. Then close the review PR unmerged. Agents never merge a sync.
 
+   The PR merge adds one more merge commit on top (parents: `ezop` and the sync head); the
+   release merge from step 2, whose parents are the old `ezop` head and the release commit,
+   enters `ezop` unchanged as an ancestor of it. The fork delta is reviewed once, on the
+   review PR; the landing PR carries the identical head commit, and its `xreview` is a
+   formal check of that same commit, not a second review of the release's changes.
+
 ## Carried behaviours
 
 Behaviours this fork carries on top of upstream. At a sync, retire an entry once its
