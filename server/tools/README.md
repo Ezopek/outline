@@ -29,11 +29,10 @@ to `upstream/main`. `v1.10.1` is an annotated tag: its tag object is
 branch, builds, and compatibility tests is
 `4a5a616a21be800257dc11cef4263d0dd0412156` (`v1.10.1^{}`).
 
-Do not merge or rebase the linting implementation onto `upstream/main`. Evaluate
-each later upstream change as a separate, explicit backport with its own tests.
-In particular, keep the post-`v1.10.1` fix for patch edits inside container blocks
-out of the initial linting change. Tests against another revision do not validate
-this baseline.
+Upstream stable releases enter `ezop` as a merge commit following `FORK.md`; urgent
+single fixes between releases stay backports with their own tests. Never merge or
+rebase onto `upstream/main`. Tests against another revision do not validate this
+baseline.
 
 ### MCP tools and enforcement
 

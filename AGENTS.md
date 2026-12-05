@@ -12,8 +12,7 @@ This is an operator-maintained Outline fork for deterministic Wiki linting in th
 
 ## Policy
 
-- Target `v1.10.1^{}` at commit `4a5a616a21be800257dc11cef4263d0dd0412156`.
-- Do not merge or rebase linting work onto `upstream/main`. Evaluate each upstream fix as a separate, explicit backport with its own tests.
+- Upstream stable releases enter `ezop` as a merge commit following [`FORK.md`](FORK.md), which also holds the baseline and the carried behaviours. Urgent single fixes between releases stay backports with their own tests. Never merge or rebase onto `upstream/main`.
 - Keep linting deterministic. Do not invoke an LLM or perform semantic classification.
 - Preserve existing authentication, authorization, transaction, and information-disclosure boundaries.
 - Keep workspace-specific schemas and document IDs in server-side configuration; never hard-code private Wiki identifiers into reusable source or MCP tool descriptions.
@@ -49,6 +48,4 @@ This is an operator-maintained Outline fork for deterministic Wiki linting in th
 
 ## Known pitfalls
 
-- `v1.10.1` is an annotated tag: `9686f7264506a910ed87a4ad8704bafd361a3393` is the tag object; `4a5a616a21be800257dc11cef4263d0dd0412156` is the source commit.
-- Tests against newer `upstream/main` do not validate the `v1.10.1` implementation.
-- Do not mix the post-`v1.10.1` patch-edit fix into the first linting change.
+- Tests against a different upstream release than the one in `FORK.md` do not validate this fork.

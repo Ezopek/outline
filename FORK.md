@@ -1,0 +1,87 @@
+# Fork notes
+
+This repository is a fork of Outline. `ezop` is the fork trunk: changes land there through
+pull requests that pass the `gate` workflow (`.github/workflows/gate.yml`) and `xreview`.
+Upstream's `main` is the upstream-reference lineage and is not part of this guidance;
+never update, rename, force-push or merge into it.
+
+## Upstream baseline
+
+Upstream stable releases enter the trunk as one merge commit on the fixed `ezop` branch.
+The trunk and upstream history are never rebased, squashed or rewritten. A sync branch
+starts with one merge commit whose parents are the `ezop` head and the release commit;
+conflicts are resolved in that commit, and each carry that needs more than a conflict
+resolution is adapted or retired in its own commit after it. Only stable releases are
+synced, not upstream's development branch. Urgent single fixes between releases stay
+separate backports with their own tests.
+
+Current stable baseline: upstream release `v1.10.1`, commit
+`4a5a616a21be800257dc11cef4263d0dd0412156` (tag object
+`9686f7264506a910ed87a4ad8704bafd361a3393`). The sync PR moves this to the new release
+(`git rev-parse v<X>^{}` is the commit, `git rev-parse v<X>` the tag object).
+
+## Sync procedure
+
+Review sees only the fork's delta through a long-lived mirror branch, `upstream-release`,
+which always points at the commit of the current upstream release. A sync PR is opened
+against it: the release commit is a parent of the sync head, so the PR diff is exactly the
+fork's change relative to that release, and `gate` runs on it (its pull request trigger has
+no base filter).
+
+1. **Delegate step: create or move the mirror.** Agents never push it.
+
+   ```sh
+   git remote add upstream git@github.com:outline/outline.git   # once
+   git fetch upstream tag v<X> --no-tags
+   REL=$(git rev-parse "v<X>^{}")
+   git push origin "$REL:refs/heads/upstream-release"                # first creation
+   git push --force-with-lease origin "$REL:refs/heads/upstream-release"  # later moves
+   ```
+
+2. **Sync branch** (agent), branch name `<ISSUE-ID>-<slug>`:
+
+   ```sh
+   git fetch origin ezop upstream-release
+   git switch -c <ISSUE-ID>-<slug> origin/ezop
+   git merge --no-ff --no-commit origin/upstream-release
+   # resolve conflicts, keeping every carried behaviour below
+   git commit -m "chore: merge upstream release v<X>"
+   ```
+
+   Then adapt or retire carries in separate commits, and update the baseline above in the
+   last one.
+
+3. **Review PR** (agent): `gh pr create --base upstream-release`. CI runs the full gate on it;
+   run only the fast checks locally. `xreview` reviews `git diff origin/upstream-release...HEAD`.
+
+4. **Delegate step: land on `ezop`.** The head commit stays the same. A rebase merge would
+   flatten the merge commit, so the delegate lands it with a merge commit (the `ezop` ruleset
+   allows merge commits) once `gate` and `xreview` are green on that head, then closes the
+   review PR. Agents never merge a sync.
+
+## Carried behaviours
+
+Behaviours this fork carries on top of upstream. At a sync, retire an entry once its
+retirement condition holds, and remove only that carry's changes and tests. The listed
+files are the main ones; many are shared with upstream code, so do not delete them wholesale.
+
+- **Wiki-lint engine and read-only tools.** Deterministic lint of Wiki documents against a
+  server-side collection policy. Contract: `docs/wikilint.md`. Files: `server/wikiLint/`,
+  `server/tools/wikiLint.ts`. Retire when upstream ships an equivalent lint with the same
+  issue codes (not expected).
+- **Write-policy enforcement in the MCP write path.** `create_document` and
+  `update_document` run the engine against the fully projected post-edit document in
+  `enforced` collections; errors block the write, with no partial state. Files:
+  `server/tools/documents.ts`, `server/tools/collections.ts`, `server/tools/templates.ts`,
+  `server/tools/comments.ts`, `server/tools/attachments.ts`. Retire with the engine.
+- **`search_lines`.** Literal line search tool. Files: `server/tools/searchLines.ts`,
+  `server/tools/fetch.ts`. Retire when upstream offers an equivalent literal line search.
+- **`/mcp` input limits.** `MCP_MAX_TOOL_INPUT_ELEMENTS` and the other input bounds, and the
+  request timeout. Files: `server/routes/mcp/index.ts`, `server/routes/mcp/requestTimeout.test.ts`,
+  `server/routes/mcp/index.inputBounds.test.ts`. Retire when upstream bounds the same
+  inputs at least as tightly.
+- **The `gate` workflow and publication safeguards.** `gate.yml` replaces the upstream suite
+  (`ci.yml`, manual only) on pull requests; workflows that publish are guarded to
+  `outline/outline`. Files: `.github/workflows/gate.yml`, `.github/workflows/ci.yml`,
+  `.github/workflows/codeql-analysis.yml`, `scripts/publication-safeguards.test.py`. Retire
+  never; re-apply the guards to every upstream workflow a release adds or changes.
