@@ -1,7 +1,8 @@
 name: CI
 
 # The required `gate` workflow replaces this upstream suite on pull requests;
-# run it by hand when the full upstream suite is wanted.
+# run it by hand when the full upstream suite is wanted. A manual run has no
+# base to diff against, so every change filter is true there.
 on:
   workflow_dispatch:
 
@@ -26,11 +27,11 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
-      config: ${{ steps.filter.outputs.config }}
-      server: ${{ steps.filter.outputs.server }}
-      app: ${{ steps.filter.outputs.app }}
-      deps: ${{ steps.filter.outputs.deps }}
+      code: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.code }}
+      config: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.config }}
+      server: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.server }}
+      app: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.app }}
+      deps: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.deps }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@4512585405083f25c027a35db413c2b3b9006d50 # v2

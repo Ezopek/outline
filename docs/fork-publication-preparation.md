@@ -27,8 +27,8 @@ preparation only**. As of writing:
 
 ## Intended maintained lineage
 
-- Maintained branch: `feature/mcp-wiki-linting-v1.10.1`, pinned to the
-  upstream `v1.10.1` release per `AGENTS.md`. Do not merge or rebase onto
+- Maintained branch: `ezop` (the default branch), pinned to the upstream
+  `v1.10.1` release per `AGENTS.md`. Do not merge or rebase onto
   upstream `main`.
 - `main` stays the upstream-reference lineage. Never update, rename, force-push
   or merge into it as a shortcut to alignment.
