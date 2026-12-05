@@ -109,7 +109,8 @@ describe("/mcp audit attribution", () => {
       expect(event.id).not.toBe(String(call.resultId));
       expect(event.authType).toBe("mcp");
       expect(event.actorId).toBe(user.id);
-      expect(event.ip).toBe("127.0.0.1");
+      // The loopback client address is IPv4 or IPv6 depending on how the host resolves localhost.
+      expect(["127.0.0.1", "::1"]).toContain(event.ip);
       expect(JSON.stringify(event.data)).not.toContain("spoof");
     }
     expect(clientId).not.toBe("spoof");
