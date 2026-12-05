@@ -219,12 +219,17 @@ function documentConflictResult(currentRevision: number): CallToolResult {
  * @param outcome - the row.
  * @param user - the acting user.
  * @param patch - whether the write is a `patch` update.
+ * @param withRevision - whether to report the document's revision. The
+ *   Markdown writes return the revision their own transaction saved; an HTML
+ *   create loads its document after the commit, so another writer's revision
+ *   could be reported, and it reports none.
  * @returns the tool result.
  */
 async function enforcedWriteResult(
   outcome: EnforcedWriteOutcome,
   user: User,
-  patch: boolean
+  patch: boolean,
+  withRevision = true
 ): Promise<CallToolResult> {
   switch (outcome.row) {
     case 2:
@@ -250,7 +255,7 @@ async function enforcedWriteResult(
   const fallback = {
     success: true,
     id: document.id,
-    revision: document.revisionCount,
+    ...(withRevision && { revision: document.revisionCount }),
     validation,
   };
   try {
@@ -282,7 +287,7 @@ async function enforcedWriteResult(
         success: true,
         ...identity,
         ...(breadcrumb !== undefined && { breadcrumb }),
-        revision: document.revisionCount,
+        ...(withRevision && { revision: document.revisionCount }),
         validation,
       });
     }
@@ -329,7 +334,7 @@ async function enforcedHtmlResult(
   user: User
 ): Promise<CallToolResult> {
   if (outcome.row !== 6) {
-    return enforcedWriteResult(outcome, user, false);
+    return enforcedWriteResult(outcome, user, false, false);
   }
   const { documentId, validation, assembly } = outcome;
   const document = await optional(assembly, () =>
@@ -341,6 +346,7 @@ async function enforcedHtmlResult(
   return enforcedWriteResult(
     { row: 6, document, validation, assembly },
     user,
+    false,
     false
   );
 }
@@ -953,7 +959,11 @@ export function documentTools(server: McpServer, scopes: string[]) {
               url: document.url,
             }),
             ...(breadcrumb !== undefined && { breadcrumb }),
-            revision: document.revisionCount,
+            // An HTML import is loaded after its commit, so its revision may
+            // belong to a later writer; `fetch` reports it.
+            ...(input.format !== "html" && {
+              revision: document.revisionCount,
+            }),
           });
         } catch (message) {
           return error(message);

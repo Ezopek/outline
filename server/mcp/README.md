@@ -64,6 +64,8 @@ The comparison runs under the document's row lock, in the write's own
 transaction. Without it the write is unconditional, as before. The revision rises
 whenever the persisted content changes, including collaborative-editor saves
 whose Markdown is identical, so a conflict does not always mean the text differs.
+An HTML `create_document` reports no `revision`, because that document is loaded
+after its commit; call `fetch` for it.
 
 Errors block MCP create and update operations into collections whose policy
 enforces writes. Warnings are returned but do not block writes. Tool responses
