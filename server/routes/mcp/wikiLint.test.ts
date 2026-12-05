@@ -2969,8 +2969,8 @@ describe("without configuration and without enforcement", () => {
     const writes = [await write(unconfigured.id), await write(readOnly.id)];
 
     expect(baseline).toEqual({
-      createKeys: ["success", "id", "title", "url", "breadcrumb"],
-      updateKeys: ["success", "id", "title", "url", "breadcrumb"],
+      createKeys: ["success", "id", "title", "url", "breadcrumb", "revision"],
+      updateKeys: ["success", "id", "title", "url", "breadcrumb", "revision"],
       createdMarkdown: created,
       updatedMarkdown: updated,
     });
