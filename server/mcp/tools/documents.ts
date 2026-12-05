@@ -399,20 +399,27 @@ async function authorizeUpdateInput(
     authorize(user, "update", document);
 
     if (input.publish) {
-      // The collection is only used when publishing a draft that has none, so
-      // the personal collection is only created in that case.
-      const requested =
-        input.collectionId === PersonalCollectionId
-          ? !document.collectionId
-            ? await resolvePersonalCollectionId(ctx, input.collectionId)
-            : undefined
-          : input.collectionId;
-      const collection = await authorizeDocumentPublish(
-        ctx,
-        document,
-        requested
-      );
-      collectionId = collection?.id;
+      // The collection is only used when publishing a draft that has none. A
+      // missing personal collection is not created here, before the write is
+      // classified: the baseline transaction creates it, and it is never
+      // enforced.
+      let requested = input.collectionId;
+      if (requested === PersonalCollectionId) {
+        const personal = !document.collectionId
+          ? await Collection.findPersonal(user, {
+              transaction: ctx.state.transaction,
+            })
+          : null;
+        requested = personal?.id;
+      }
+      if (requested !== undefined || document.collectionId) {
+        const collection = await authorizeDocumentPublish(
+          ctx,
+          document,
+          requested
+        );
+        collectionId = collection?.id;
+      }
     }
   }
   return { document, collectionId };

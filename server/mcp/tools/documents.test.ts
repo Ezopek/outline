@@ -802,6 +802,25 @@ describe("update_document", () => {
     expect(document.publishedAt).not.toBeNull();
   });
 
+  it("creates no personal collection when publishing a draft to it fails", async () => {
+    const { user, accessToken } = await buildOAuthUser();
+    const document = await buildDraftDocument({
+      teamId: user.teamId,
+      userId: user.id,
+      collectionId: null,
+    });
+    const res = await callMcpTool(server, accessToken, "update_document", {
+      id: document.id,
+      publish: true,
+      collectionId: "personal",
+      // Fails validation when the document is saved, after the publish began.
+      title: "x".repeat(1000),
+    });
+
+    expect(res?.result?.isError).toBe(true);
+    expect(await Collection.count({ where: { ownerId: user.id } })).toBe(0);
+  });
+
   it("publishes a draft to a collection referenced by urlId", async () => {
     const { user, accessToken } = await buildOAuthUser();
     const collection = await buildCollection({
