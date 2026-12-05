@@ -238,8 +238,16 @@ export async function projectMarkdownCreate(args: {
     (template
       ? TextHelper.replaceTemplateVariables(template.title, actor)
       : "");
+  // As `documentCreator`: converted text gets its mention actors and node ids.
   const content =
-    prepared.content ??
+    (prepared.content
+      ? ProsemirrorHelper.assignMissingIds(
+          ProsemirrorHelper.assignMentionActors(
+            ProsemirrorHelper.toProsemirror(prepared.content),
+            actor.id
+          )
+        ).toJSON()
+      : null) ??
     (template
       ? ProsemirrorHelper.replaceTemplateVariables(
           structuredClone(await DocumentHelper.toJSON(template)),
@@ -276,6 +284,7 @@ export async function projectMarkdownCreate(args: {
  * @param args.document - the re-fetched document, which must be loaded with
  *   `includeState: true`.
  * @param args.collectionId - the classified post-operation collection.
+ * @param args.actorId - the acting user, to whom new mentions are attributed.
  * @returns the frozen projection.
  * @throws WikiLintContractError when the `state` attribute was omitted from
  *   the load (`undefined`), or the final collection is not the classified
@@ -287,8 +296,9 @@ export async function projectMarkdownUpdate(args: {
   prepared: PreparedMarkdownUpdate;
   document: Document;
   collectionId: string;
+  actorId?: string;
 }): Promise<ProjectedDocument> {
-  const { prepared, document, collectionId } = args;
+  const { prepared, document, collectionId, actorId } = args;
   const { input } = prepared;
   // Detects only an omitted attribute: undefined here, while its accessor
   // would throw. A default-scope load reads null and passes undetected.
@@ -320,7 +330,8 @@ export async function projectMarkdownUpdate(args: {
       scratch,
       edit.text,
       edit.editMode,
-      edit.findText
+      edit.findText,
+      actorId
     );
     content = structuredClone(scratch.content!);
     text = scratch.text;
