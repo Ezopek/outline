@@ -39,6 +39,7 @@ Every MCP write tool is listed here; a test fails when a registered tool that is
 ## Enforced writes
 
 - Validate `create_document` and every `update_document` mode (`replace`, `append`, `prepend`, `patch`) against the fully projected post-edit document (title and body), using Outline's own edit semantics, not the incoming fragment.
+- `update_document` accepts an optional `expectedRevision`; a stale one is rejected as `document_conflict` (with `currentRevision`) under the write's lock and does not change write classification.
 - A rejected write persists nothing and has no externally visible side effects (media, queues, events).
 - Visible metadata is one `* ` bullet list without blank lines, the form Outline's Markdown serializer writes. Equivalent `- ` input lints clean and converges to the canonical form.
 
