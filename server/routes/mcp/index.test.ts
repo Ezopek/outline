@@ -12,6 +12,7 @@ import {
   buildSubdomain,
   buildTeam,
 } from "@server/test/factories";
+import { MCP_MAX_TOOL_INPUT_ELEMENTS } from "@server/mcp";
 import { getTestServer } from "@server/test/support";
 import {
   buildOAuthUser,
@@ -391,11 +392,14 @@ describe("POST /mcp/", () => {
       const { accessToken } = await buildOAuthUser();
 
       const res = await callMcpTool(server, accessToken, "list_collections", {
-        extra: Array.from({ length: 1001 }, (_, i) => i),
+        extra: Array.from(
+          { length: MCP_MAX_TOOL_INPUT_ELEMENTS + 1 },
+          (_, i) => i
+        ),
       });
       expect(res?.result?.isError).toBe(true);
       expect(res?.result?.content?.[0]?.text).toContain(
-        "more than the maximum of 1000 elements"
+        `more than the maximum of ${MCP_MAX_TOOL_INPUT_ELEMENTS} elements`
       );
     });
   });

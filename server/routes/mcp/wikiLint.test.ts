@@ -1,8 +1,9 @@
+// @vitest-isolate true
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { CollectionPermission, DocumentPermission } from "@shared/types";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
@@ -28,7 +29,7 @@ import {
   parseMcpResponse,
 } from "@server/test/McpHelper";
 import { getTestServer } from "@server/test/support";
-import { lintDocumentTool, lintWikiTool } from "@server/tools/wikiLint";
+import { lintDocumentTool, lintWikiTool } from "@server/mcp/tools/wikiLint";
 import type * as AuditEvents from "@server/wikiLint/adapters/auditEvents";
 import { WIKI_LINT_AUDIT_EVENTS } from "@server/wikiLint/adapters/auditEvents";
 import type * as PolicyConfig from "@server/wikiLint/adapters/policyConfig";
@@ -125,6 +126,7 @@ const ALL_TOOLS = [
   "restore_document",
   "list_templates",
   "fetch",
+  "get_document_changes",
 ];
 
 /** The baseline tools of a `read` token. */
@@ -137,6 +139,7 @@ const READ_TOOLS = [
   "list_collection_documents",
   "list_templates",
   "fetch",
+  "get_document_changes",
 ];
 
 const METADATA_SECTION = { heading: "Document metadata", headingLevel: 2 };
@@ -518,7 +521,9 @@ async function handlerText(
   policySet: PolicySet
 ) {
   const context = {
-    authInfo: { token: "", clientId: "", scopes: [], extra: { user } },
+    http: {
+      authInfo: { token: "", clientId: "", scopes: [], extra: { user } },
+    },
   };
   const dependencies = { policySet, writeAudit: async () => undefined };
   const result =
@@ -728,8 +733,10 @@ describe("registration and discovery", () => {
     const hostname = new URL(env.URL).hostname.toLowerCase();
     for (const tool of [lintDocument, lintWiki]) {
       expect(tool?.annotations).toStrictEqual({
-        readOnlyHint: true,
+        destructiveHint: false,
         idempotentHint: true,
+        openWorldHint: false,
+        readOnlyHint: true,
       });
       expect(tool?.annotations).toStrictEqual(
         byName.get("list_documents")?.annotations
@@ -831,8 +838,12 @@ describe("registration and discovery", () => {
           (tool) => !expected.includes(tool)
         )) {
           const response = await callTool(token, name, { id: randomUUID() });
-          expect(response.result?.isError).toBe(true);
-          expect(blockText(response.result)).not.toContain('"state"');
+          // An unregistered tool is refused as unknown, as an error result or
+          // as a JSON-RPC error.
+          expect(
+            response.result?.isError === true || response.error !== undefined
+          ).toBe(true);
+          expect(JSON.stringify(response)).not.toContain('"state"');
         }
       }
     }

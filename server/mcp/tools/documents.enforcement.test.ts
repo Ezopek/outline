@@ -1,8 +1,9 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import { DocumentPermission, Scope, TextEditMode } from "@shared/types";
 import {
   Attachment,
@@ -2175,9 +2176,10 @@ describe("client cancellation", () => {
       }
       return result;
     }) as typeof sequelize.query);
-    const close = vi.spyOn(StreamableHTTPServerTransport.prototype, "close");
-
     const controller = new AbortController();
+    // `/mcp` aborts the request it hands to the SDK when the client goes
+    // away, and the SDK then closes the server of that request.
+    const close = vi.spyOn(McpServer.prototype, "close");
     const { body } = mcpRequest("tools/call", {
       name: "update_document",
       arguments: { id: document.id, title: "Disconnected" },

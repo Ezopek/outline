@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import type { Job } from "bull";
 import { http, HttpResponse } from "msw";

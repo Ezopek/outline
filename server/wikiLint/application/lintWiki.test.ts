@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash } from "node:crypto";
 import { DatabaseError } from "sequelize";
 import type { User } from "@server/models";

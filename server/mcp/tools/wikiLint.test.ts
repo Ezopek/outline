@@ -1,8 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import type { Transaction } from "sequelize";
 import { DocumentPermission, type ProsemirrorData } from "@shared/types";
 import { parser } from "@server/editor";
@@ -30,6 +27,10 @@ import {
   buildWebhookSubscription,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
+import {
+  connectInProcess,
+  type InProcessClient,
+} from "@server/test/McpInProcess";
 import {
   parseCanonicalMarkdown,
   toCanonicalMarkdown,
@@ -133,8 +134,6 @@ const mutationsOf = (statements: readonly string[]) =>
 /** The audit summary insert, the only mutation a lint result makes. */
 const auditInsert = expect.stringMatching(/^\s*INSERT INTO events\b/);
 
-const clients: Client[] = [];
-
 /**
  * Connects a client to an in-test MCP server that registers `lint_document`
  * and `lint_wiki` with the production input schemas and handlers. Every
@@ -153,41 +152,36 @@ async function connect(
   dependencies: Omit<LintDocumentDependencies, "policySet"> & {
     wikiReader?: LintWikiReader;
   } = {}
-): Promise<Client> {
+): Promise<InProcessClient> {
   const { reader, wikiReader, ...shared } = dependencies;
-  const mcp = new McpServer({ name: "wiki-lint-test", version: "1.0.0" });
-  mcp.registerTool(
-    "lint_document",
-    { inputSchema: lintDocumentInputSchema },
-    (input, extra) =>
-      lintDocumentTool(input, extra, { ...shared, reader, policySet })
+  return connectInProcess(
+    () => {
+      const mcp = new McpServer({ name: "wiki-lint-test", version: "1.0.0" });
+      mcp.registerTool(
+        "lint_document",
+        { inputSchema: lintDocumentInputSchema },
+        (input, extra) =>
+          lintDocumentTool(input, extra, { ...shared, reader, policySet })
+      );
+      mcp.registerTool(
+        "lint_wiki",
+        { inputSchema: lintWikiInputSchema },
+        (input, extra) =>
+          lintWikiTool(input, extra, {
+            ...shared,
+            reader: wikiReader,
+            policySet,
+          })
+      );
+      return mcp;
+    },
+    {
+      token: "test",
+      clientId: "test",
+      scopes: [],
+      extra: { user, requestId: randomUUID(), credentialAuthType: "api" },
+    }
   );
-  mcp.registerTool(
-    "lint_wiki",
-    { inputSchema: lintWikiInputSchema },
-    (input, extra) =>
-      lintWikiTool(input, extra, { ...shared, reader: wikiReader, policySet })
-  );
-
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const send = clientTransport.send.bind(clientTransport);
-  clientTransport.send = (message, options) =>
-    send(message, {
-      ...options,
-      authInfo: {
-        token: "test",
-        clientId: "test",
-        scopes: [],
-        extra: { user, requestId: randomUUID(), credentialAuthType: "api" },
-      },
-    });
-
-  const client = new Client({ name: "wiki-lint-test", version: "1.0.0" });
-  await mcp.connect(serverTransport);
-  await client.connect(clientTransport);
-  clients.push(client);
-  return client;
 }
 
 /**
@@ -197,11 +191,13 @@ async function connect(
  * @returns the context.
  */
 const contextOf = (user: User) => ({
-  authInfo: {
-    token: "",
-    clientId: "",
-    scopes: [],
-    extra: { user, requestId: randomUUID(), credentialAuthType: "api" },
+  http: {
+    authInfo: {
+      token: "",
+      clientId: "",
+      scopes: [],
+      extra: { user, requestId: randomUUID(), credentialAuthType: "api" },
+    },
   },
 });
 
@@ -213,7 +209,7 @@ const contextOf = (user: User) => ({
  * @returns the tool result.
  */
 async function lint(
-  client: Client,
+  client: InProcessClient,
   args: Record<string, unknown>
 ): Promise<CallToolResult> {
   return (await client.callTool({
@@ -243,7 +239,7 @@ function firstText(result: CallToolResult): string {
  * @param id - the document identifier.
  * @returns the parsed result.
  */
-async function lintResult(client: Client, id: string) {
+async function lintResult(client: InProcessClient, id: string) {
   const result = await lint(client, { id });
   expect(result.isError).toBeUndefined();
   return JSON.parse(firstText(result));
@@ -390,7 +386,6 @@ const HELD_POOL_SLACK_MS = 2000;
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("lint_document", () => {
@@ -816,7 +811,11 @@ describe("lint_document", () => {
     await expect(
       lintDocumentTool(
         { id: "00000000-0000-4000-8000-000000000000" },
-        { authInfo: { token: "", clientId: "", scopes: [], extra: { user } } },
+        {
+          http: {
+            authInfo: { token: "", clientId: "", scopes: [], extra: { user } },
+          },
+        },
         {
           clock: () => {
             throw new Error("raw clock detail");
@@ -1626,7 +1625,7 @@ describe("lint_wiki", () => {
    * @returns the tool result.
    */
   async function lintWikiCall(
-    client: Client,
+    client: InProcessClient,
     args: Record<string, unknown> = {}
   ): Promise<CallToolResult> {
     return (await client.callTool({
@@ -1643,7 +1642,7 @@ describe("lint_wiki", () => {
    * @returns the parsed result.
    */
   async function wikiResult(
-    client: Client,
+    client: InProcessClient,
     args: Record<string, unknown> = {}
   ) {
     const result = await lintWikiCall(client, args);
@@ -1868,7 +1867,11 @@ describe("lint_wiki", () => {
     await expect(
       lintWikiTool(
         {},
-        { authInfo: { token: "", clientId: "", scopes: [], extra: { user } } },
+        {
+          http: {
+            authInfo: { token: "", clientId: "", scopes: [], extra: { user } },
+          },
+        },
         {
           clock: () => {
             throw new Error("raw clock detail");
@@ -3398,7 +3401,7 @@ describe("audit summary", () => {
    * @returns the tool result.
    */
   const lintWikiCall = async (
-    client: Client,
+    client: InProcessClient,
     args: Record<string, unknown> = {}
   ) =>
     (await client.callTool({
@@ -4513,7 +4516,7 @@ describe("audit summary", () => {
         expect(JSON.stringify(failed)).toBe(JSON.stringify(audited));
         expect(diagnostics(warn)).toStrictEqual([
           {
-            requestId: context.authInfo.extra.requestId,
+            requestId: context.http.authInfo.extra.requestId,
             invocationId: expect.stringMatching(UUID_V4),
             reason,
           },
@@ -4620,14 +4623,14 @@ describe("operator log", () => {
       [
         DOCUMENT_FAILED,
         {
-          requestId: context.authInfo.extra.requestId,
+          requestId: context.http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
           errorClass: "LookupFailure",
         },
       ],
     ]);
     expect(invocationIdsOf(logged)).not.toContain(
-      context.authInfo.extra.requestId
+      context.http.authInfo.extra.requestId
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain(MARKER);
   });
@@ -4647,7 +4650,7 @@ describe("operator log", () => {
       [
         DOCUMENT_FAILED,
         {
-          requestId: context.authInfo.extra.requestId,
+          requestId: context.http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
           errorClass: "ClockFailure",
         },
@@ -4674,7 +4677,7 @@ describe("operator log", () => {
       [
         DOCUMENT_FAILED,
         {
-          requestId: context.authInfo.extra.requestId,
+          requestId: context.http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
         },
       ],
@@ -4702,14 +4705,14 @@ describe("operator log", () => {
       [
         WIKI_FAILED,
         {
-          requestId: context.authInfo.extra.requestId,
+          requestId: context.http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
           errorClass: "LookupFailure",
         },
       ],
     ]);
     expect(invocationIdsOf(logged)).not.toContain(
-      context.authInfo.extra.requestId
+      context.http.authInfo.extra.requestId
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain(MARKER);
   });
@@ -4745,7 +4748,7 @@ describe("operator log", () => {
       [
         WIKI_FAILED,
         {
-          requestId: context.authInfo.extra.requestId,
+          requestId: context.http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
           errorClass: "WikiLintContractError",
         },
@@ -4760,11 +4763,13 @@ describe("operator log", () => {
   ])("logs no request ID for %s request ID", async (_name, attribution) => {
     const user = await buildUser();
     const context = {
-      authInfo: {
-        token: "",
-        clientId: "",
-        scopes: [],
-        extra: { user, credentialAuthType: "api", ...attribution },
+      http: {
+        authInfo: {
+          token: "",
+          clientId: "",
+          scopes: [],
+          extra: { user, credentialAuthType: "api", ...attribution },
+        },
       },
     };
     const dependencies = {
@@ -4812,7 +4817,7 @@ describe("operator log", () => {
       [DOCUMENT_FAILED, WIKI_FAILED].map((message, index) => [
         message,
         {
-          requestId: contexts[index].authInfo.extra.requestId,
+          requestId: contexts[index].http.authInfo.extra.requestId,
           invocationId: expect.stringMatching(UUID_V4),
           errorClass: "ClockFailure",
         },
@@ -4838,7 +4843,7 @@ describe("operator log", () => {
     expect(results).toStrictEqual([FAILED_RESULT, FAILED_RESULT]);
     const logged = failuresLogged(warn);
     const extra = {
-      requestId: context.authInfo.extra.requestId,
+      requestId: context.http.authInfo.extra.requestId,
       invocationId: expect.stringMatching(UUID_V4),
       errorClass: "ClockFailure",
     };
@@ -4847,8 +4852,10 @@ describe("operator log", () => {
       [DOCUMENT_FAILED, extra],
     ]);
     expect(
-      new Set([context.authInfo.extra.requestId, ...invocationIdsOf(logged)])
-        .size
+      new Set([
+        context.http.authInfo.extra.requestId,
+        ...invocationIdsOf(logged),
+      ]).size
     ).toBe(3);
   });
 

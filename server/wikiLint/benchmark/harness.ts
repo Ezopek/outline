@@ -3,10 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { QueryTypes } from "sequelize";
 import type { Transaction } from "sequelize";
 import type { NavigationNode } from "@shared/types";
@@ -19,8 +16,9 @@ import { parser } from "@server/editor";
 import env from "@server/env";
 import { Collection, Document, Team, User } from "@server/models";
 import { sequelize } from "@server/storage/database";
-import { documentTools } from "@server/tools/documents";
-import { wikiLintTools } from "@server/tools/wikiLint";
+import { connectInProcess } from "@server/test/McpInProcess";
+import { documentTools } from "@server/mcp/tools/documents";
+import { wikiLintTools } from "@server/mcp/tools/wikiLint";
 import {
   parseCanonicalMarkdown,
   toCanonicalMarkdown,
@@ -683,38 +681,34 @@ type CallTool = (
 async function connect(
   user: User
 ): Promise<{ call: CallTool; close: () => Promise<void> }> {
-  const server = new McpServer({
-    name: "wikilint-benchmark",
-    version: "1.0.0",
-  });
-  documentTools(server, ["*"]);
-  wikiLintTools(server, ["*"]);
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const send = clientTransport.send.bind(clientTransport);
-  clientTransport.send = (message, options) =>
-    send(message, {
-      ...options,
-      authInfo: {
-        token: "benchmark",
-        clientId: "benchmark",
-        scopes: ["*"],
-        extra: {
-          user,
-          requestId: randomUUID(),
-          credentialAuthType: AuthenticationType.API,
-        },
+  const client = connectInProcess(
+    () => {
+      const server = new McpServer({
+        name: "wikilint-benchmark",
+        version: "1.0.0",
+      });
+      documentTools(server, ["*"]);
+      wikiLintTools(server, ["*"]);
+      return server;
+    },
+    {
+      token: "benchmark",
+      clientId: "benchmark",
+      scopes: ["*"],
+      extra: {
+        user,
+        requestId: randomUUID(),
+        credentialAuthType: AuthenticationType.API,
       },
-    });
-  const client = new Client({ name: "wikilint-benchmark", version: "1.0.0" });
-  await server.connect(serverTransport);
-  await client.connect(clientTransport);
+    }
+  );
   return {
     call: async (name, args) => {
       try {
-        return (await client.callTool({ name, arguments: args }, undefined, {
-          timeout: TOOL_CALL_TIMEOUT_MS,
-        })) as CallToolResult;
+        return await client.callTool(
+          { name, arguments: args },
+          { signal: AbortSignal.timeout(TOOL_CALL_TIMEOUT_MS) }
+        );
       } catch (error) {
         return {
           isError: true,
@@ -722,10 +716,7 @@ async function connect(
         };
       }
     },
-    close: async () => {
-      await client.close();
-      await server.close();
-    },
+    close: async () => undefined,
   };
 }
 

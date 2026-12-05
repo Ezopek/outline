@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { DocumentPermission, type NavigationNode } from "@shared/types";
 import { Collection, type User, UserMembership } from "@server/models";

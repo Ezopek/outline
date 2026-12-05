@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import { createContext } from "@server/context";

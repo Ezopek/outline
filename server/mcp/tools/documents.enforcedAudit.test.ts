@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { Op, QueryTypes } from "sequelize";
 import { DocumentPermission, Scope, TextEditMode } from "@shared/types";

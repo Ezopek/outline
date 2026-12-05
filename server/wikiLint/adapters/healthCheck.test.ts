@@ -2,7 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { Socket } from "node:net";
 import Koa from "koa";
-import Router from "koa-router";
+import Router from "@koa/router";
 import Logger from "@server/logging/Logger";
 import { createHealthHandler, registerHealthRoute } from "./healthCheck";
 import { POLICY_SET_FINGERPRINT_HEADER } from "./policyConfig";

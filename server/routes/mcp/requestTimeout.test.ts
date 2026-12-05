@@ -1,10 +1,11 @@
+// @vitest-isolate true
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import Koa from "koa";
 import mount from "koa-mount";
 // oxlint-disable-next-line no-restricted-imports
 import nodeFetch from "node-fetch";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import env from "@server/env";
 import {
   buildOAuthUser,
@@ -24,7 +25,7 @@ import mcp, { MCP_REQUEST_TIMEOUT_MS } from "./index";
 const outlastRequestTimeout = () =>
   new Promise((resolve) => setTimeout(resolve, env.REQUEST_TIMEOUT + 1000));
 
-vi.mock("@server/tools/users", () => ({
+vi.mock("@server/mcp/tools/users", () => ({
   userTools: (server: McpServer) => {
     server.registerTool(
       "slow_probe",

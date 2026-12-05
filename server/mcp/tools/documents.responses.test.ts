@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import * as Y from "yjs";
@@ -40,7 +41,7 @@ import {
   OPERATION_FAILED,
   createSystemFailure,
 } from "@server/wikiLint/core/registry";
-import type * as Util from "./util";
+import type * as Util from "../util";
 
 /** What the replaced seams serve; each passes through while unset. */
 const seams = vi.hoisted(() => ({
@@ -59,7 +60,7 @@ vi.mock("@server/wikiLint/adapters/policyConfig", async (importOriginal) => {
   };
 });
 
-vi.mock("./util", async (importOriginal) => {
+vi.mock("../util", async (importOriginal) => {
   const actual = await importOriginal<typeof Util>();
   return {
     ...actual,
