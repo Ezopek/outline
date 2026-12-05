@@ -14,9 +14,9 @@ The binding fork contract (policy model, issue codes, enforcement and disclosure
 
 Extend Outline's built-in MCP server with deterministic document and Wiki
 linting. All MCP clients must receive the same tools and hard validation through
-the existing standard `/mcp` endpoint. The design must not depend on Hermes,
-Claude, Codex, Cursor, a local skill, or client-side composition with a second
-MCP server.
+the existing standard `/mcp` endpoint. The design must not depend on any
+particular client, a local skill, or client-side composition with a second MCP
+server.
 
 The linter is ordinary program logic. It must not invoke an LLM, perform semantic
 classification, or judge whether prose is factually or logically appropriate.
