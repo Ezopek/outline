@@ -1,9 +1,9 @@
 name: CI
 
+# The required `gate` workflow replaces this upstream suite on pull requests;
+# run it by hand when the full upstream suite is wanted.
 on:
-  push:
-    branches: [main, feature/mcp-wiki-linting-v1.10.1]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

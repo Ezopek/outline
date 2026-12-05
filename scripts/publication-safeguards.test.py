@@ -25,7 +25,7 @@ from pathlib import Path
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 UPSTREAM = "github.repository == 'outline/outline'"
-MAINTAINED = "feature/mcp-wiki-linting-v1.10.1"
+MAINTAINED = "ezop"
 
 GUARD_IF = "    if: ${{ %s }}" % UPSTREAM
 TRANSLATION_IF = (
@@ -49,6 +49,8 @@ GUARD_SHAPE = re.compile(
     r"^    if: \$\{\{ github\.repository == 'outline/outline'( && [^|]+)? \}\}$"
 )
 
+ALARM_IF = "    if: ${{ failure() && github.event_name == 'push' }}"
+
 # file -> {job id: exact job-level `if` text (None = job needs no guard here)}
 EXPECTED_JOBS = {
     "docker-build.yml": {"build": GUARD_IF, "merge": GUARD_IF},
@@ -60,6 +62,7 @@ EXPECTED_JOBS = {
     "close-translation-prs.yml": {"close-translation-prs": TRANSLATION_IF},
     "calibreapp-image-actions.yml": {"build": CALIBRE_IF},
     "codeql-analysis.yml": {"analyze": None},
+    "gate.yml": {"gate": None, "alarm": ALARM_IF},
     "ci.yml": {
         "changes": None,
         "lint": None,
@@ -88,19 +91,15 @@ GENERIC_GUARDED = {
     ("close-translation-prs.yml", "close-translation-prs"),
 }
 
-CI_ON = (
-    "on:\n"
-    "  push:\n"
-    "    branches: [main, %s]\n"
-    "  pull_request:\n" % MAINTAINED
-)
+# ci.yml is manual only: the required `gate` workflow replaces it on pull requests.
+CI_ON = "on:\n  workflow_dispatch:\n"
 CODEQL_ON = (
     "on:\n"
     "  push:\n"
-    "    branches: [main, %s]\n"
+    "    branches: [%s]\n"
     "  pull_request:\n"
     "    # The branches below must be a subset of the branches above\n"
-    "    branches: [main, %s]\n"
+    "    branches: [%s]\n"
     "  schedule:\n"
     '    - cron: "28 15 * * 2"\n' % (MAINTAINED, MAINTAINED)
 )
@@ -343,6 +342,14 @@ def validate(files):
         if "bundle-size" not in needs:
             problems.append("ci.yml: aggregate lost bundle-size")
 
+    gate = files.get("gate.yml")
+    if gate is not None:
+        gjobs = parse_jobs(gate, "gate.yml", [])
+        if "    runs-on: ubuntu-latest" not in gjobs.get("gate", "").split("\n"):
+            problems.append("gate.yml: gate job must run on ubuntu-latest")
+        if "self-hosted" in gate:
+            problems.append("gate.yml: self-hosted runner is not allowed")
+
     cq = files.get("codeql-analysis.yml")
     if cq is not None:
         if (split_top_level(cq, "on") or "").rstrip("\n") != CODEQL_ON.rstrip("\n"):
@@ -370,9 +377,9 @@ class PositiveControls(unittest.TestCase):
     def test_current_tree_passes(self):
         self.assertEqual(validate(load()), [])
 
-    def test_exactly_ten_workflows(self):
+    def test_exactly_eleven_workflows(self):
         self.assertEqual(set(load()), set(EXPECTED_JOBS))
-        self.assertEqual(len(EXPECTED_JOBS), 10)
+        self.assertEqual(len(EXPECTED_JOBS), 11)
 
     def test_every_mutating_job_guarded_exactly(self):
         files = load()
@@ -392,12 +399,9 @@ class PositiveControls(unittest.TestCase):
 
     def test_no_new_publisher_or_dispatch(self):
         files = load()
-        self.assertNotIn("workflow_dispatch", files["ci.yml"])
         self.assertNotIn("schedule", files["ci.yml"])
-        self.assertIn(
-            "  pull_request:\n\npermissions", files["ci.yml"],
-            "CI pull_request stays unrestricted",
-        )
+        self.assertNotIn("pull_request", files["ci.yml"].split("jobs:")[0])
+        self.assertNotIn("push:", files["ci.yml"].split("jobs:")[0])
 
     def test_validator_is_sensitive_to_unexpected_shapes(self):
         files = load()
@@ -457,11 +461,11 @@ class NegativeMutations(unittest.TestCase):
         self.assertCaught(files, "docker.yml/publish")
 
     def test_remove_maintained_filter(self):
-        files = mutate(load(), "ci.yml", "branches: [main, %s]" % MAINTAINED, "branches: [main]")
+        files = mutate(load(), "ci.yml", "on:\n  workflow_dispatch:\n", "on:\n  workflow_dispatch:\n  pull_request:\n")
         self.assertCaught(files, "ci.yml: on-block")
-        files = mutate(load(), "codeql-analysis.yml", "branches: [main, %s]" % MAINTAINED, "branches: [main]", 1)
+        files = mutate(load(), "codeql-analysis.yml", "branches: [%s]" % MAINTAINED, "branches: [main]", 1)
         self.assertCaught(files, "codeql-analysis.yml: on-block")
-        files = mutate(load(), "codeql-analysis.yml", "branches: [main, %s]" % MAINTAINED, "branches: [main]", 2)
+        files = mutate(load(), "codeql-analysis.yml", "branches: [%s]" % MAINTAINED, "branches: [main]", 2)
         self.assertTrue(validate(files))
 
     def test_detach_contract_job_from_aggregate(self):
@@ -532,6 +536,12 @@ class NegativeMutations(unittest.TestCase):
         self.assertCaught(files, "ci.yml/bundle-size")
         files = mutate(load(), "calibreapp-image-actions.yml", "github.repository == 'outline/outline' &&\n      ", "")
         self.assertCaught(files, "calibreapp-image-actions.yml/build")
+
+    def test_gate_stays_hosted_and_alarm_guarded(self):
+        files = mutate(load(), "gate.yml", "runs-on: ubuntu-latest", "runs-on: [self-hosted]")
+        self.assertCaught(files, "gate.yml: gate job must run on ubuntu-latest")
+        files = mutate(load(), "gate.yml", ALARM_IF + "\n", "")
+        self.assertCaught(files, "gate.yml/alarm")
 
     def test_ghcr_not_smuggled_in(self):
         files = mutate(load(), "docker-build.yml", "  IMAGE_NAME: outlinewiki/outline\n", "  IMAGE_NAME: ghcr.io/x/y\n")
