@@ -5,7 +5,7 @@ This fork extends Outline's built-in MCP server (`server/tools/`, `server/routes
 ## Baseline
 
 - Target `v1.10.1^{}` at `4a5a616a21be800257dc11cef4263d0dd0412156`. The tag object is `9686f7264506a910ed87a4ad8704bafd361a3393`.
-- Never merge or rebase onto `upstream/main`. Take each later upstream fix as a separate backport with its own tests. The post-`v1.10.1` container-block patch-edit fix is not part of the linting change.
+- Upstream stable releases enter `ezop` as a merge commit following `FORK.md`; urgent single fixes between releases stay backports with their own tests. Never merge or rebase onto `upstream/main`.
 - Tests run against another revision do not validate this baseline.
 
 ## Scope
