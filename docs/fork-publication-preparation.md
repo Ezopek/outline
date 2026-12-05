@@ -180,5 +180,4 @@ described or authorized here.
 ## References
 
 Repo-relative: `AGENTS.md`, `README.md`, `.github/workflows/`,
-`scripts/publication-safeguards.test.py`, `docs/wikilint-gate-1/`,
-`docs/wikilint-gate-2/`.
+`scripts/publication-safeguards.test.py`, `docs/wikilint.md`.
