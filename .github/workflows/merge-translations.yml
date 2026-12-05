@@ -8,7 +8,7 @@ on:
 
 jobs:
   merge-translations:
-    if: github.repository == 'outline/outline'
+    if: ${{ github.repository == 'outline/outline' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
