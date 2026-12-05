@@ -8,6 +8,8 @@ NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem claude
 
 ## Fork roadmap: deterministic Wiki linting
 
+The binding fork contract (policy model, issue codes, enforcement and disclosure rules) is [`docs/wikilint.md`](../../docs/wikilint.md).
+
 ### Goal
 
 Extend Outline's built-in MCP server with deterministic document and Wiki
@@ -57,8 +59,8 @@ Errors block MCP create and update operations into collections whose policy
 enforces writes. Warnings are returned but do not block writes. Tool responses
 use stable machine-readable issue codes rather than requiring clients to parse
 prose. For example, a rejected enforced write returns this first content block
-(illustrative only; the Architecture Spine defines exact codes, locations, and
-response shapes in AD-3, AD-4, and AD-12):
+(illustrative only; `server/wikiLint/core/registry.ts` and `contracts.ts` define
+the exact codes, locations, and response shapes):
 
 ```json
 {
@@ -179,8 +181,7 @@ retain upstream write behavior.
 
 ### Required tests
 
-The binding test layers are those of Architecture Spine AD-18, carried by the
-stories in `_bmad-output/planning-artifacts/epics.md`. At minimum they include:
+The binding test layers are listed in [`docs/wikilint.md`](../../docs/wikilint.md). At minimum they include:
 
 - unit tests for every lint rule and stable issue code;
 - create tests proving invalid input is rejected before persistence;
