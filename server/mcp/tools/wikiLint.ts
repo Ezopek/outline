@@ -42,20 +42,20 @@ import {
 } from "../util";
 
 /** The `lint_document` input schema. */
-export const lintDocumentInputSchema = {
+export const lintDocumentInputSchema = z.object({
   id: z
     .string()
     .describe(
       "The document to lint: its UUID, or its URL identifier optionally prefixed by a title slug."
     ),
-};
+});
 
 /** The `lint_wiki` input schema. */
-export const lintWikiInputSchema = {
+export const lintWikiInputSchema = z.object({
   collectionId: optionalString().describe(
     "The collection to lint: its UUID, or its URL identifier optionally prefixed by a slug. Omit it to lint every readable configured collection."
   ),
-};
+});
 
 /**
  * Ends a call that failed without a lint result: logs it once for the
@@ -244,8 +244,10 @@ export function wikiLintTools(server: McpServer, scopes: string[]) {
         description:
           "Checks one readable document against the lint policy of its collection and returns a deterministic JSON result with stable issue codes. The result is clean only when it is complete with zero Errors; Warnings are advisory and never affect it. Repair each Error, then lint again to confirm. Hierarchy and global-index checks run only in lint_wiki, so confirm their repairs with lint_wiki. A document in a collection without a policy is not evaluated. A POLICY_CONFIGURATION_INVALID System Failure means the collection policy itself is invalid: do not edit documents to resolve it, escalate it to an operator. Other System Failures are not repaired by editing documents: lint again later.",
         annotations: {
-          readOnlyHint: true,
+          destructiveHint: false,
           idempotentHint: true,
+          openWorldHint: false,
+          readOnlyHint: true,
         },
         inputSchema: lintDocumentInputSchema,
       },
@@ -267,8 +269,10 @@ export function wikiLintTools(server: McpServer, scopes: string[]) {
         description:
           "Checks one readable collection, or every readable collection with a lint policy when collectionId is omitted, and returns a deterministic JSON result with stable issue codes covering document structure, internal links, hierarchy, and global-index coverage. The result is clean only when it is complete with zero Errors; Warnings are advisory and never affect it. Repair each Error, then lint again to confirm. A collection without a policy, or a default scope with no readable collection that has one, is not evaluated. A POLICY_CONFIGURATION_INVALID System Failure means a collection policy itself is invalid: do not edit documents to resolve it, escalate it to an operator. Other System Failures are not repaired by editing documents: lint again later.",
         annotations: {
-          readOnlyHint: true,
+          destructiveHint: false,
           idempotentHint: true,
+          openWorldHint: false,
+          readOnlyHint: true,
         },
         inputSchema: lintWikiInputSchema,
       },

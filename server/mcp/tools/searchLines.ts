@@ -131,7 +131,9 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
       description:
         "Finds literal text (case-insensitive, no patterns) in published documents and returns the matching lines with surrounding context, in one call. Unlike list_documents it also finds text that only appears in a path or in a link URL, and it needs no follow-up fetch. Line numbers refer to the markdown returned by fetch. Pages are examined in a stable order; when nextOffset is present, call again with it as offset to continue.",
       annotations: {
+        destructiveHint: false,
         idempotentHint: true,
+        openWorldHint: false,
         readOnlyHint: true,
       },
       inputSchema: {

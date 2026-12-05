@@ -141,7 +141,9 @@ async function nonBaselineWriteResult(
  * @param context - the MCP request context.
  * @returns the request ID, if any.
  */
-function requestIdOf(context: { http?: { authInfo?: AuthInfo } }): string | undefined {
+function requestIdOf(context: {
+  http?: { authInfo?: AuthInfo };
+}): string | undefined {
   const requestId = context.http?.authInfo?.extra?.requestId;
   return typeof requestId === "string" ? requestId : undefined;
 }

@@ -15,7 +15,7 @@ import { rateLimiter } from "@server/middlewares/rateLimiter";
 import requestTracer from "@server/middlewares/requestTracer";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
-import { OAuthAuthorizationCode, OAuthClient } from "@server/models";
+import { OAuthAuthorizationCode, OAuthClient, type Team } from "@server/models";
 import OAuthAuthentication from "@server/models/oauth/OAuthAuthentication";
 import UploadOAuthClientLogoTask from "@server/queues/tasks/UploadOAuthClientLogoTask";
 import { authorize } from "@server/policies";

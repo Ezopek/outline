@@ -67,7 +67,7 @@ interface McpAuthExtra {
   /** The correlation ID of this request, generated here and never client-supplied. */
   requestId: string;
   /** The authentication type of the credential, for audit attribution. */
-  credentialAuthType: AuthenticationType;
+  credentialAuthType?: AuthenticationType;
   /** The OAuth client of the credential, when it is an OAuth token. */
   authenticatedClientId?: string;
 }

@@ -1,5 +1,5 @@
 import type { Context } from "koa";
-import type Router from "koa-router";
+import type Router from "@koa/router";
 import { toError } from "@shared/utils/error";
 import Logger from "@server/logging/Logger";
 import type { PolicyReadiness } from "./policyConfig";
