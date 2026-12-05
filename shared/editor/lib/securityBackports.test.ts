@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 import { JSDOM } from "jsdom";
 import { DOMSerializer, Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
@@ -12,7 +9,6 @@ import { richExtensions, withComments } from "../nodes";
 import type Extension from "./Extension";
 import ExtensionManager from "./ExtensionManager";
 
-const requirePackage = createRequire(import.meta.url);
 const manager = new ExtensionManager(withComments(richExtensions));
 const schema = new Schema({ nodes: manager.nodes, marks: manager.marks });
 for (const extension of manager.extensions) {
@@ -77,19 +73,6 @@ function createView() {
 }
 
 describe("ProseMirror security backport", () => {
-  it("uses the exact qualified view and minimum compatible model", () => {
-    for (const [name, version] of [
-      ["prosemirror-view", "1.42.3"],
-      ["prosemirror-model", "1.25.8"],
-    ]) {
-      const manifest = path.join(
-        path.dirname(requirePackage.resolve(name)),
-        "../package.json"
-      );
-      expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe(version);
-    }
-  });
-
   it.each([
     ["heading", { level: "2" }],
     ["image", { src: ["img", { src: "invalid" }] }],

@@ -4,7 +4,7 @@ import path from "node:path";
 const repoRoot = path.resolve(__dirname, "../..");
 
 /** The Gate 1 suite roots, walked recursively. */
-const suiteRoots = ["server/wikiLint", "server/routes/mcp", "server/tools"];
+const suiteRoots = ["server/wikiLint", "server/routes/mcp", "server/mcp/tools"];
 
 /** The Gate 1 tests outside the suite roots. */
 const namedTests = [

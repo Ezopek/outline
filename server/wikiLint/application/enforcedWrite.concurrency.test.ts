@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import type { Transaction } from "sequelize";
 import { QueryTypes } from "sequelize";
@@ -19,7 +20,7 @@ import {
   buildUser,
 } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
-import { lintWikiTool } from "@server/tools/wikiLint";
+import { lintWikiTool } from "@server/mcp/tools/wikiLint";
 import type { APIContext } from "@server/types";
 import { AuthenticationType } from "@server/types";
 import type {
@@ -510,7 +511,7 @@ describe("concurrent writers", () => {
     expect((await storedDocument(document.id))?.title).not.toBe("Queued");
   });
 
-  it("does not prevent a parent move between the re-fetch and the commit of a create, which lint_wiki detects", async () => {
+  it("publishes a create whose parent moved between the re-fetch and the commit at the collection root", async () => {
     const { user, collection, ctx } = await fixture();
     const other = await buildCollection({
       teamId: user.teamId,
@@ -548,17 +549,20 @@ describe("concurrent writers", () => {
     expect(outcome.row).toBe(6);
     const child = await storedDocument(classification.documentId!);
     expect(child?.collectionId).toBe(collection.id);
-    expect(child?.parentDocumentId).toBe(parent.id);
+    // The baseline publish roots a parent that left the destination collection.
+    expect(child?.parentDocumentId).toBeNull();
 
     vi.restoreAllMocks();
     const linted = await lintWikiTool(
       { collectionId: collection.id },
       {
-        authInfo: {
-          token: "",
-          clientId: "",
-          scopes: [],
-          extra: { user },
+        http: {
+          authInfo: {
+            token: "",
+            clientId: "",
+            scopes: [],
+            extra: { user },
+          },
         },
       },
       { policySet }
@@ -566,16 +570,11 @@ describe("concurrent writers", () => {
     const result = JSON.parse((linted.content[0] as { text: string }).text) as {
       errors: { code: string; location: { documentId?: string } }[];
     };
-    expect(result.errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: "PARENT_COLLECTION_MISMATCH",
-          location: expect.objectContaining({
-            documentId: classification.documentId,
-          }),
-        }),
-      ])
-    );
+    expect(
+      result.errors.filter(
+        (error) => error.code === "PARENT_COLLECTION_MISMATCH"
+      )
+    ).toEqual([]);
   });
 });
 

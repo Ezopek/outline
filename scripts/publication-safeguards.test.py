@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Offline static contract for the fork publication safeguards.
 
-Standard library only; reads the ten workflow files and nothing else. No
+Standard library only; reads the workflow files and nothing else. No
 network, credentials, subprocesses or product runtime.
 
 Run: /usr/bin/python3 -B scripts/publication-safeguards.test.py
 
 LIMITS (deliberate): this is NOT a YAML parser or a GitHub expression
 evaluator. It is a strict line/indent matcher over the exact block-style shape
-these ten files have today, and it fails closed (reports a violation) when it
+these files have today, and it fails closed (reports a violation) when it
 meets a shape it does not recognise: tabs, flow-style `jobs`, unexpected job
 ids, unexpected workflow files, non-exact `if` lines. It cannot prove runtime
 behaviour on GitHub, action pinning, or that a workflow is (in)active. Use a
@@ -49,6 +49,11 @@ GUARD_SHAPE = re.compile(
     r"^    if: \$\{\{ github\.repository == 'outline/outline'( && [^|]+)? \}\}$"
 )
 
+DEPENDABOT_IF = (
+    "    if: ${{ %s && github.event.pull_request.user.login == "
+    "'dependabot[bot]' }}" % UPSTREAM
+)
+
 ALARM_IF = "    if: ${{ failure() && github.event_name == 'push' }}"
 
 # file -> {job id: exact job-level `if` text (None = job needs no guard here)}
@@ -62,6 +67,9 @@ EXPECTED_JOBS = {
     "close-translation-prs.yml": {"close-translation-prs": TRANSLATION_IF},
     "calibreapp-image-actions.yml": {"build": CALIBRE_IF},
     "codeql-analysis.yml": {"analyze": None},
+    "dependabot-auto-merge.yml": {"auto-merge": DEPENDABOT_IF},
+    "merge-translations.yml": {"merge-translations": GUARD_IF},
+    "release.yml": {"draft": GUARD_IF},
     "gate.yml": {"gate": None, "alarm": ALARM_IF},
     "ci.yml": {
         "changes": None,
@@ -89,6 +97,9 @@ GENERIC_GUARDED = {
     ("stale.yml", "stale"),
     ("update-node.yml", "update-node"),
     ("close-translation-prs.yml", "close-translation-prs"),
+    ("dependabot-auto-merge.yml", "auto-merge"),
+    ("merge-translations.yml", "merge-translations"),
+    ("release.yml", "draft"),
 }
 
 # ci.yml is manual only: the required `gate` workflow replaces it on pull requests.
@@ -377,9 +388,9 @@ class PositiveControls(unittest.TestCase):
     def test_current_tree_passes(self):
         self.assertEqual(validate(load()), [])
 
-    def test_exactly_eleven_workflows(self):
+    def test_exactly_the_expected_workflows(self):
         self.assertEqual(set(load()), set(EXPECTED_JOBS))
-        self.assertEqual(len(EXPECTED_JOBS), 11)
+        self.assertEqual(len(EXPECTED_JOBS), 14)
 
     def test_every_mutating_job_guarded_exactly(self):
         files = load()

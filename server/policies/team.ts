@@ -1,3 +1,4 @@
+import { PlanFeature } from "@shared/types";
 import { Team, User } from "@server/models";
 import { allow } from "./cancan";
 import {
@@ -7,6 +8,7 @@ import {
   isTeamModel,
   isTeamMutable,
   or,
+  teamHasEntitlement,
 } from "./utils";
 
 allow(User, "read", Team, isTeamModel);
@@ -33,6 +35,7 @@ allow(User, "createTeam", Team, (actor, team) =>
   and(
     //
     isCloudHosted(),
+    isTeamModel(actor, team),
     !actor.isGuest,
     !actor.isViewer,
     or(actor.isAdmin, !!team?.memberTeamCreate)
@@ -41,7 +44,7 @@ allow(User, "createTeam", Team, (actor, team) =>
 
 allow(User, "update", Team, isTeamAdmin);
 
-allow(User, ["delete", "audit"], Team, (actor, team) =>
+allow(User, "delete", Team, (actor, team) =>
   and(
     //
     isCloudHosted(),
@@ -52,6 +55,30 @@ allow(User, ["delete", "audit"], Team, (actor, team) =>
 // Wiki lint audit summaries are available to team admins on every deployment,
 // unlike the full audit log.
 allow(User, "auditWikiLint", Team, isTeamAdmin);
+
+allow(User, "audit", Team, (actor, team) =>
+  and(
+    //
+    isTeamAdmin(actor, team),
+    teamHasEntitlement(team, PlanFeature.AuditLog)
+  )
+);
+
+allow(User, "externalGroupSync", Team, (actor, team) =>
+  and(
+    //
+    isTeamAdmin(actor, team),
+    teamHasEntitlement(team, PlanFeature.GroupSync)
+  )
+);
+
+allow(User, "setDefaultShareExpiry", Team, (actor, team) =>
+  and(
+    //
+    isTeamAdmin(actor, team),
+    teamHasEntitlement(team, PlanFeature.AdvancedSecurity)
+  )
+);
 
 allow(User, ["createTemplate", "updateTemplate"], Team, (actor, team) =>
   and(

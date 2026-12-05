@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import * as React from "react";
@@ -7,8 +6,6 @@ import { DocumentConverter } from "@server/converters/DocumentConverter";
 import env from "@server/env";
 import { Mailer } from "./mailer";
 
-const requirePackage = createRequire(import.meta.url);
-const mailparserRequire = createRequire(requirePackage.resolve("mailparser"));
 const intended = "visible@example.test";
 const recipients = [
   [
@@ -33,14 +30,6 @@ const recipients = [
 ] as const;
 
 describe("separately qualified Nodemailer backport", () => {
-  it("resolves both root and mailparser's exact dependency edge to 10.1.4", () => {
-    expect(requirePackage("nodemailer/package.json").version).toBe("10.1.4");
-    expect(mailparserRequire("nodemailer/package.json").version).toBe("10.1.4");
-    expect(mailparserRequire.resolve("nodemailer")).toBe(
-      requirePackage.resolve("nodemailer")
-    );
-  });
-
   it.each(recipients)(
     "canonicalizes %s in MIME import and offline envelopes",
     async (to, expected, envelope) => {

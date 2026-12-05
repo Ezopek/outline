@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { TextEditMode } from "@shared/types";
 import { parser, serializer } from "@server/editor";
 import { Document, User } from "@server/models";
@@ -15,14 +14,7 @@ import {
 } from "@server/wikiLint/adapters/documentProjection";
 import { DocumentConverter } from "./DocumentConverter";
 
-const requirePackage = createRequire(import.meta.url);
-
 describe("parser security backports", () => {
-  it("pins the qualified Markdown and YAML patch versions", () => {
-    expect(requirePackage("markdown-it/package.json").version).toBe("14.3.3");
-    expect(requirePackage("js-yaml/package.json").version).toBe("4.3.2");
-  });
-
   it("bounds hostile references and empty frontmatter merges in a child process", () => {
     const output = execFileSync(
       process.execPath,
@@ -34,7 +26,7 @@ describe("parser security backports", () => {
           const MarkdownIt = require('markdown-it');
           const { BaseConverter } = require('./server/converters/BaseConverter.ts');
           class Converter extends BaseConverter {
-            static convert(text) { return this.processFrontmatter(text); }
+            static convert(text) { return this.stripFrontmatter(text); }
           }
           const md = new MarkdownIt();
           for (const size of [128, 256, 512]) {
@@ -58,17 +50,16 @@ describe("parser security backports", () => {
   });
 
   it.each(["md", "txt"])(
-    "preserves ordinary aliased %s frontmatter",
+    "strips ordinary aliased %s frontmatter and keeps the body",
     async (ext) => {
       const result = await DocumentConverter.convert(
         "---\ndefaults: &defaults {status: active}\npage: {<<: *defaults}\n---\n# Heading\n\nBody",
         `control.${ext}`,
         ext === "md" ? "text/markdown" : "text/plain"
       );
-      expect(result.text).toContain("```yaml\ndefaults: &defaults");
-      expect(result.text).toContain("page: {<<: *defaults}");
       expect(result.text).toContain("Body");
-      expect(result.doc.textContent).toContain("status: active");
+      expect(result.text).not.toContain("defaults");
+      expect(result.doc.textContent).not.toContain("status: active");
     }
   );
 

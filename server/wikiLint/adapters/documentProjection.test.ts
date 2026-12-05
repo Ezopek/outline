@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { randomUUID } from "node:crypto";
 import { http, HttpResponse } from "msw";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
@@ -421,6 +422,7 @@ async function updateWithParity(args: {
       prepared: prepareMarkdownUpdate(input),
       document,
       collectionId,
+      actorId: actor.id,
     })
   );
   await expect(storedRows(documentId, collectionId)).resolves.toEqual(before);
@@ -739,7 +741,7 @@ describe("projectMarkdownUpdate", () => {
     expect(await toCanonicalMarkdown(projection.content)).toBe(BASE_BODY);
   });
 
-  it("matches the v1.10.1 container patch, which drops the rest of the table", async () => {
+  it("matches the container patch, which keeps the rest of the table", async () => {
     const { team, actor, collection } = await fixture();
     const document = await buildDocument({
       teamId: team.id,
@@ -762,8 +764,8 @@ describe("projectMarkdownUpdate", () => {
       },
     });
     expect(projection.text).toContain("beta");
-    expect(projection.text).not.toContain("gamma");
-    expect(projection.text).not.toContain("## New");
+    expect(projection.text).toContain("gamma");
+    expect(projection.text).toContain("## New");
   });
 
   it("publishes a draft in its collection", async () => {
@@ -1335,8 +1337,7 @@ describe("HTML creates", () => {
 
   /**
    * A notice inside a notice holding a table, an internal link, and an `h3`,
-   * after a heading and a paragraph. The converter keeps the outer notice in
-   * its state, but its Markdown parses back without it.
+   * after a heading and a paragraph.
    */
   const NESTED_NOTICE =
     '<h2>Overview</h2><p>ok</p><div class="notice-block info"><div class="content"><div class="notice-block warning"><div class="content"><table><tr><td>cell</td></tr></table><p><a href="/doc/missing-abc123">missing</a></p><h3>Hidden</h3></div></div></div></div>';
@@ -1702,27 +1703,10 @@ describe("HTML creates", () => {
       "empty and adjacent blocks",
       "<p></p><ul><li>a</li></ul><ul><li>b</li></ul><p></p>",
     ],
+    ["a notice inside a notice", NESTED_NOTICE],
     [
-      "class A: a notice inside a notice",
-      NESTED_NOTICE,
-      { blocks: ['heading 2 "Overview"'], links: [] },
-    ],
-    [
-      "class A, related: a notice inside a blockquote",
+      "a notice inside a blockquote",
       '<blockquote><div class="notice-block info"><div class="content"><p>Tip</p></div></div></blockquote>',
-      {
-        blocks: [
-          "blockquote",
-          "container_notice",
-          "blockquote",
-          "container_notice",
-          "blockquote",
-          "bullet_list",
-          "list_item",
-          "container_notice",
-        ],
-        links: [],
-      },
     ],
     [
       "class B: a linked image",
@@ -1804,7 +1788,7 @@ describe("HTML creates", () => {
     }
   );
 
-  it("persists none of a nested notice that the policy forbids", async () => {
+  it("keeps a nested notice that the policy forbids visible to lint", async () => {
     const rules = [
       { kind: "required_sections", headingLevel: 2, headings: ["Overview"] },
       { kind: "allowed_heading_levels", levels: [2] },
@@ -1832,23 +1816,23 @@ describe("HTML creates", () => {
     const { imported, projection, stored } =
       await enforcedCreate(NESTED_NOTICE);
 
-    expect(await lint(projection.content)).toEqual([]);
+    // The persisted content keeps the nested notice, so lint sees what the
+    // policy forbids in it, exactly as in the converted state.
+    const expected = [
+      "HEADING_LEVEL_NOT_ALLOWED",
+      ...Array(4).fill("MARKDOWN_STRUCTURE_UNSUPPORTED"),
+    ];
+    expect(await lint(decodeState(imported.state) as ProsemirrorData)).toEqual(
+      expected
+    );
+    expect(await lint(projection.content)).toEqual(expected);
     expect(stored.state).toBeNull();
-    expect(stored.content!.content?.map((node) => node.type)).toEqual([
-      "heading",
-      "paragraph",
-    ]);
     // A stateless document opens in the editor with state derived from it.
     const editor = yDocToProsemirrorJSON(
       ProsemirrorHelper.toYDoc(stored.content!),
       "default"
     ) as ProsemirrorData;
-    expect(await lint(editor)).toEqual([]);
-    // The dropped converted state holds what the policy forbids.
-    expect(await lint(decodeState(imported.state) as ProsemirrorData)).toEqual([
-      "HEADING_LEVEL_NOT_ALLOWED",
-      ...Array(7).fill("MARKDOWN_STRUCTURE_UNSUPPORTED"),
-    ]);
+    expect(await lint(editor)).toEqual(expected);
   });
 
   it.each([

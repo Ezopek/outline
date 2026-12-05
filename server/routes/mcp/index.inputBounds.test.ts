@@ -68,7 +68,7 @@ const callRaw = (accessToken: string | undefined, args: unknown) =>
 
 const isBudgetRefusal = (parsed: unknown) => {
   const text = JSON.stringify(parsed);
-  return text.includes("-32602") && text.includes("maximum of");
+  return text.includes('"isError":true') && text.includes("maximum of");
 };
 
 describe("tool input element budget", () => {
@@ -260,7 +260,7 @@ describe("list_comments statusFilter", () => {
       documentId: document.id,
       statusFilter: [...statuses, statuses[0]],
     });
-    expect(JSON.stringify(over.parsed)).toContain("-32602");
+    expect(JSON.stringify(over.parsed)).toContain("Invalid arguments");
     expect(findAll).toHaveBeenCalledTimes(1);
   });
 
@@ -272,7 +272,7 @@ describe("list_comments statusFilter", () => {
       statusFilter: Array(CAP / 2).fill(CommentStatusFilter.Resolved),
     });
 
-    expect(JSON.stringify(parsed)).toContain("-32602");
+    expect(JSON.stringify(parsed)).toContain("Invalid arguments");
     expect(isBudgetRefusal(parsed)).toBe(false);
     expect(findAll).not.toHaveBeenCalled();
   });

@@ -5,7 +5,6 @@ import type {
   InferAttributes,
   InferCreationAttributes,
   Transaction,
-  TransactionOptions,
 } from "sequelize";
 import sequelizeStrictAttributes from "sequelize-strict-attributes";
 import type { SequelizeOptions } from "sequelize-typescript";
@@ -47,11 +46,22 @@ function getDatabaseConfig() {
   );
 }
 
-/** Postgres error code for `query_canceled`. */
-const QueryCanceledErrorCode = "57014";
+/** Postgres error codes for `query_canceled` and `lock_not_available`. */
+const QueryCanceledErrorCodes = ["57014", "55P03"];
 
 /** Headroom between the statement timeout and the HTTP request timeout. */
 const StatementTimeoutMargin = 500;
+
+/** Maximum time a statement in a request transaction waits for a lock. */
+const LockTimeout = 5000;
+
+/** Sequelize types the query generator as unknown; this narrows to the single
+ * method used to begin a transaction. */
+interface QueryGeneratorWithTransaction {
+  startTransactionQuery(
+    transaction: Transaction & { parent?: Transaction }
+  ): string;
+}
 
 const isSSLDisabled = env.PGSSLMODE === "disable";
 const poolMax = env.DATABASE_CONNECTION_POOL_MAX ?? 5;
@@ -84,8 +94,8 @@ const statementTimeout =
     : undefined;
 
 /**
- * Whether an error was caused by Postgres canceling a query, most commonly
- * because it exceeded the configured `statement_timeout`.
+ * Whether an error was caused by Postgres canceling a query because it
+ * exceeded the configured `statement_timeout` or `lock_timeout`.
  *
  * @param err the error to inspect.
  * @returns true if the query was canceled by the database.
@@ -95,7 +105,8 @@ export function isQueryCanceledError(err: unknown): boolean {
     err instanceof DatabaseError &&
     !!err.parent &&
     "code" in err.parent &&
-    err.parent.code === QueryCanceledErrorCode
+    typeof err.parent.code === "string" &&
+    QueryCanceledErrorCodes.includes(err.parent.code)
   );
 }
 
@@ -193,7 +204,8 @@ export function createDatabaseInstance(
     if (statementTimeout) {
       instance = applyStatementTimeoutToTransactions(
         instance,
-        Number(statementTimeout)
+        Number(statementTimeout),
+        LockTimeout
       );
     }
 
@@ -324,60 +336,36 @@ export function createMigrationRunner(
 }
 
 /**
- * Wraps `sequelize.transaction()` so that every transaction issues
- * `SET LOCAL statement_timeout` immediately after it begins. Using `SET LOCAL`
- * scopes the value to the transaction, preventing it from leaking to other
- * consumers (e.g. background workers) sharing the same underlying connection
- * via pgbouncer's transaction pooling.
+ * Appends `SET LOCAL statement_timeout` and `lock_timeout` to the statement
+ * that begins each transaction, so that all are sent in a single round trip.
+ * Using `SET LOCAL` scopes the values to the transaction, preventing them from
+ * leaking to other consumers (e.g. background workers) sharing the same
+ * underlying connection via pgbouncer's transaction pooling.
+ *
+ * @param instance the Sequelize instance to modify.
+ * @param timeoutMs the statement timeout in milliseconds.
+ * @param lockTimeoutMs the lock timeout in milliseconds.
+ * @returns the modified Sequelize instance.
  */
 export function applyStatementTimeoutToTransactions(
   instance: Sequelize,
-  timeoutMs: number
+  timeoutMs: number,
+  lockTimeoutMs: number
 ) {
-  const origTransaction = instance.transaction.bind(
-    instance
-  ) as Sequelize["transaction"];
+  const queryGenerator = instance.getQueryInterface()
+    .queryGenerator as QueryGeneratorWithTransaction;
+  const origStartTransactionQuery =
+    queryGenerator.startTransactionQuery.bind(queryGenerator);
 
-  const setLocalTimeout = (t: Transaction) =>
-    instance.query(`SET LOCAL statement_timeout = ${timeoutMs}`, {
-      transaction: t,
-    });
+  queryGenerator.startTransactionQuery = (transaction) => {
+    const sql = origStartTransactionQuery(transaction);
 
-  instance.transaction = (async (
-    optionsOrCallback?:
-      | TransactionOptions
-      | ((t: Transaction) => PromiseLike<unknown>),
-    maybeCallback?: (t: Transaction) => PromiseLike<unknown>
-  ) => {
-    const autoCallback =
-      typeof optionsOrCallback === "function"
-        ? optionsOrCallback
-        : maybeCallback;
-    const options =
-      typeof optionsOrCallback === "function" ? undefined : optionsOrCallback;
-
-    if (autoCallback) {
-      return origTransaction(options as TransactionOptions, async (t) => {
-        await setLocalTimeout(t);
-        return autoCallback(t);
-      });
+    // Savepoints inherit the values set when the outer transaction began.
+    if (transaction.parent) {
+      return sql;
     }
-
-    const t = await origTransaction(options);
-    try {
-      await setLocalTimeout(t);
-    } catch (err) {
-      // Roll back so the started transaction does not linger on the pooled
-      // connection until idle-in-transaction timeout closes it.
-      try {
-        await t.rollback();
-      } catch {
-        // Ignore rollback failure; the original error is more informative.
-      }
-      throw err;
-    }
-    return t;
-  }) as typeof instance.transaction;
+    return `${sql} SET LOCAL statement_timeout = ${timeoutMs}; SET LOCAL lock_timeout = ${lockTimeoutMs};`;
+  };
 
   return instance;
 }

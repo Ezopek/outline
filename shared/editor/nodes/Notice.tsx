@@ -10,6 +10,7 @@ import type { Command, EditorState, Transaction } from "prosemirror-state";
 import type { Primitive } from "utility-types";
 import toggleWrap from "../commands/toggleWrap";
 import type { MarkdownSerializerState } from "../lib/markdown/serializer";
+import { findParentNodeClosestToPos } from "../queries/findParentNode";
 import noticesRule from "../rules/notices";
 import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 import type { ComponentProps } from "../types";
@@ -39,10 +40,10 @@ export default class Notice extends Node {
         },
       },
       content:
-        "(list | blockquote | hr | paragraph | heading | code_block | code_fence | attachment)+",
+        "(list | blockquote | hr | paragraph | heading | code_block | code_fence | attachment | table)+",
       group: "block",
       defining: true,
-      draggable: true,
+      draggable: false,
       parseDOM: [
         {
           tag: `div.${EditorStyleHelper.notice}`,
@@ -125,19 +126,23 @@ export default class Notice extends Node {
   ): boolean => {
     const { tr, selection } = state;
     const { $from } = selection;
-    const node = $from.node(-1);
+    const notice = findParentNodeClosestToPos(
+      $from,
+      (node) => node.type === state.schema.nodes.container_notice
+    );
 
-    if (node?.type.name === this.name) {
-      if (dispatch) {
-        const transaction = tr.setNodeMarkup($from.before(-1), undefined, {
-          ...node.attrs,
-          style,
-        });
-        dispatch(transaction);
-      }
-      return true;
+    if (!notice) {
+      return false;
     }
-    return false;
+
+    if (dispatch) {
+      const transaction = tr.setNodeMarkup(notice.pos, undefined, {
+        ...notice.node.attrs,
+        style,
+      });
+      dispatch(transaction);
+    }
+    return true;
   };
 
   component = (props: ComponentProps) => {
@@ -172,7 +177,9 @@ export default class Notice extends Node {
   }
 
   toMarkdown(state: MarkdownSerializerState, node: ProsemirrorNode) {
-    state.write("\n:::" + (node.attrs.style || "info") + "\n");
+    // Separate writes, so that a list or quote delimiter also prefixes the opener.
+    state.write("\n");
+    state.write(":::" + (node.attrs.style || "info") + "\n");
     state.renderContent(node);
     state.ensureNewLine();
     state.write(":::");

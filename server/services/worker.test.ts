@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import Logger from "@server/logging/Logger";
 import { addTags } from "@server/logging/tracer";
 import type * as Tracer from "@server/logging/tracer";

@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { DatabaseError, QueryTypes } from "sequelize";
 import { DocumentPermission, TextEditMode } from "@shared/types";
@@ -1536,12 +1537,12 @@ describe("aborts before the decision", () => {
     const document = await documentOf(user, collection.id, VALID_BODY);
     const classification = classify(collection.id, [REQUIRED]);
     const order: string[] = [];
-    vi.spyOn(FileStorage, "storeFromUrl").mockImplementation(
-      async function (this: unknown) {
-        order.push("storeFromUrl");
-        return undefined;
-      }
-    );
+    vi.spyOn(FileStorage, "storeFromUrl").mockImplementation(async function (
+      this: unknown
+    ) {
+      order.push("storeFromUrl");
+      return undefined;
+    });
     const open = vi.spyOn(EnforcementTransaction, "open");
     open.mockImplementation(async (...args) => {
       order.push("open");

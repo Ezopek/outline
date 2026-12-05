@@ -410,10 +410,17 @@ export class MediaStager {
     this.owned.set(id, key);
     const remainingMs = this.preparation.remainingMs();
     const store = Promise.resolve().then(() =>
-      this.storage.storeFromUrl(src, key, acl, {
-        // Never 0, which the fetch reads as no timeout.
-        timeout: Math.min(timeoutMs, Math.max(1, Math.floor(remainingMs))),
-      })
+      this.storage.storeFromUrl(
+        src,
+        key,
+        acl,
+        {
+          // Never 0, which the fetch reads as no timeout.
+          timeout: Math.min(timeoutMs, Math.max(1, Math.floor(remainingMs))),
+        },
+        // As the baseline import: only an avatar is restricted to images.
+        { imagesOnly: false }
+      )
     );
     const settled = store.then(
       (result) => result,

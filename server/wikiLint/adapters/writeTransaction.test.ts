@@ -1,3 +1,5 @@
+// The tests register hooks on the transaction itself to observe when they run.
+// oxlint-disable sequelize/prefer-after-commit-helper
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "sequelize";
 import { ConnectionError, DatabaseError, QueryTypes } from "sequelize";

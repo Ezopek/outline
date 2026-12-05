@@ -15,9 +15,9 @@ resolution is adapted or retired in its own commit after it. Only stable release
 synced, not upstream's development branch. Urgent single fixes between releases stay
 separate backports with their own tests.
 
-Current stable baseline: upstream release `v1.10.1`, commit
-`4a5a616a21be800257dc11cef4263d0dd0412156` (tag object
-`9686f7264506a910ed87a4ad8704bafd361a3393`). The sync PR moves this to the new release
+Current stable baseline: upstream release `v1.13.0`, commit
+`f1f5fd364842916af8c4996c75ee3bed3b30aad4` (tag object
+`a5eed6dfb725806a9e6f4b5858b7d0b3a8c8cc25`). The sync PR moves this to the new release
 (`git rev-parse v<X>^{}` is the commit, `git rev-parse v<X>` the tag object).
 
 ## Sync procedure
@@ -75,17 +75,22 @@ files are the main ones; many are shared with upstream code, so do not delete th
 
 - **Wiki-lint engine and read-only tools.** Deterministic lint of Wiki documents against a
   server-side collection policy. Contract: `docs/wikilint.md`. Files: `server/wikiLint/`,
-  `server/tools/wikiLint.ts`. Retire when upstream ships an equivalent lint with the same
-  issue codes (not expected).
+  `server/mcp/tools/wikiLint.ts`. Retire when upstream ships an equivalent lint with the same
+  issue codes (not expected). Test support that goes with it: `server/test/McpInProcess.ts`
+  (SDK v2 ships no in-memory client) and the `typescript5` alias that
+  `server/wikiLint/core/boundary.test.ts` reads, as TypeScript 7 has no JavaScript API.
 - **Write-policy enforcement in the MCP write path.** `create_document` and
   `update_document` run the engine against the fully projected post-edit document in
   `enforced` collections; errors block the write, with no partial state. Files:
-  `server/tools/documents.ts`, `server/tools/collections.ts`, `server/tools/templates.ts`,
-  `server/tools/comments.ts`, `server/tools/attachments.ts`. Retire with the engine.
-- **`search_lines`.** Literal line search tool. Files: `server/tools/searchLines.ts`,
-  `server/tools/fetch.ts`. Retire when upstream offers an equivalent literal line search.
-- **`/mcp` input limits.** `MCP_MAX_TOOL_INPUT_ELEMENTS` and the other input bounds, and the
-  request timeout. Files: `server/routes/mcp/index.ts`, `server/routes/mcp/requestTimeout.test.ts`,
+  `server/mcp/tools/documents.ts`, `server/mcp/tools/collections.ts`, `server/mcp/tools/templates.ts`,
+  `server/mcp/tools/comments.ts`, `server/mcp/tools/attachments.ts`. Retire with the engine.
+- **`search_lines`.** Literal line search tool. Files: `server/mcp/tools/searchLines.ts`,
+  `server/mcp/tools/fetch.ts`. Retire when upstream offers an equivalent literal line search.
+- **`/mcp` input limits and request context.** `MCP_MAX_TOOL_INPUT_ELEMENTS` (100, set on
+  upstream's `maxToolInputElements`) and the other input bounds, the request timeout, the
+  audit attribution and request ID in the auth extra, and the abort of the SDK request when
+  the client goes away. Files: `server/mcp/index.ts`, `server/routes/mcp/index.ts`,
+  `server/routes/mcp/audit.test.ts`, `server/routes/mcp/requestTimeout.test.ts`,
   `server/routes/mcp/index.inputBounds.test.ts`. Retire when upstream bounds the same
   inputs at least as tightly.
 - **The `gate` workflow and publication safeguards.** `gate.yml` replaces the upstream suite

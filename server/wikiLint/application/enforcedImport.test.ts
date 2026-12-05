@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { createHash, randomUUID } from "node:crypto";
 import { http, HttpResponse } from "msw";
 import type { Transaction } from "sequelize";

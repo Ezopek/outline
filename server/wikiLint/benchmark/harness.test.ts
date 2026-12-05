@@ -1,3 +1,4 @@
+// @vitest-isolate true
 import { randomUUID } from "node:crypto";
 import type { Job } from "bull";
 import { Collection, Document, Event, Team } from "@server/models";

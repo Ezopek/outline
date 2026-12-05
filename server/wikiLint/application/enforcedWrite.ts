@@ -892,6 +892,7 @@ export function enforceMarkdownUpdate(
         prepared,
         document,
         collectionId: classification.entry.collectionId,
+        actorId: ctx.state.auth.user.id,
       }),
     persist: (projection) =>
       persistProjectedUpdate(ctx, {
