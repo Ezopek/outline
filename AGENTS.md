@@ -1,6 +1,6 @@
 ## Ezopek Outline fork
 
-This is an operator-maintained Outline fork for deterministic Wiki linting in the built-in MCP server. The fork contract (baseline, policy model, issue codes, enforcement and disclosure rules) is [`docs/wikilint.md`](docs/wikilint.md); `server/tools/README.md` summarizes the roadmap. Upstream documentation remains useful technical reference, but does not define this fork's product policy.
+This is an operator-maintained Outline fork for deterministic Wiki linting in the built-in MCP server. The fork contract (baseline, policy model, issue codes, enforcement and disclosure rules) is [`docs/wikilint.md`](docs/wikilint.md); `server/mcp/README.md` summarizes the roadmap. Upstream documentation remains useful technical reference, but does not define this fork's product policy.
 
 ## Delivery with Paperclip
 
@@ -22,8 +22,8 @@ This is an operator-maintained Outline fork for deterministic Wiki linting in th
 
 - Fork contract: `docs/wikilint.md`
 - Lint engine: `server/wikiLint/`
-- Fork roadmap summary: `server/tools/README.md`
-- Built-in MCP tools: `server/tools/`
+- Fork roadmap summary: `server/mcp/README.md`
+- Built-in MCP tools: `server/mcp/tools/`
 - Upstream architecture reference: `docs/ARCHITECTURE.md`
 
 ## Running and verifying
@@ -32,7 +32,7 @@ This is an operator-maintained Outline fork for deterministic Wiki linting in th
 - Prefer targeted Vitest files while iterating. Run broad suites only when their scope is justified.
 - DB-backed server tests need the PostgreSQL named in `.env.test`. Run `scripts/test-db.sh ensure` before them: it is idempotent, installs PostgreSQL 14 on first use where none is running, applies migrations, and leaves the server running. Without the database Vitest hangs instead of failing, so do not wait on a silent run. Before a broad run (`yarn test:wikilint`) run `scripts/test-db.sh reset` instead: it drops, recreates and migrates the database, so the run does not depend on rows that earlier runs left behind, and it refuses while another session is connected. `ensure` is enough for other targeted runs; when one fails on rows it did not create, run `reset` and repeat it.
 - Run the relevant formatting, lint, type-check, and targeted test commands declared in `package.json` before presenting implementation as complete.
-- Broad verification of the linting surface: `yarn test:wikilint`. It runs the server project with `--maxWorkers=2` over `server/wikiLint`, `server/tools`, `server/queues` and `server/routes/mcp`; without the worker cap, parallel DB-backed files exhaust the test PostgreSQL connections.
+- Broad verification of the linting surface: `yarn test:wikilint`. It runs both server Vitest projects with `--maxWorkers=2` over `server/wikiLint`, `server/mcp`, `server/queues` and `server/routes/mcp`; without the worker cap, parallel DB-backed files exhaust the test PostgreSQL connections.
 - Keep tests collocated with the code they cover; do not create new test directories.
 
 ## Conventions that differ from defaults

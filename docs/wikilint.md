@@ -1,6 +1,6 @@
 # Deterministic Wiki linting (fork contract)
 
-This fork extends Outline's built-in MCP server (`server/tools/`, `server/routes/mcp/`) with deterministic document and Wiki linting. The engine lives in `server/wikiLint/`. This page states only what code and tests do not already carry; [`server/tools/README.md`](../server/tools/README.md) holds the roadmap and tool-level behaviour.
+This fork extends Outline's built-in MCP server (`server/mcp/tools/`, `server/routes/mcp/`) with deterministic document and Wiki linting. The engine lives in `server/wikiLint/`. This page states only what code and tests do not already carry; [`server/mcp/README.md`](../server/mcp/README.md) holds the roadmap and tool-level behaviour.
 
 ## Baseline
 
@@ -13,6 +13,13 @@ This fork extends Outline's built-in MCP server (`server/tools/`, `server/routes
 - Linting is ordinary program logic. No LLM, no semantic judgment (meaning, truth, relevance, placement, prose quality, language), no secret scanning, no fuzzy anchor inference.
 - One shared rule engine serves read-only `lint_document` / `lint_wiki` and enforced `create_document` / `update_document`, all on the existing `/mcp` endpoint.
 - Hard enforcement applies only to those two MCP write tools. UI, direct-API and lower-level writer paths are not blocked; `lint_wiki` detects what they leave behind.
+
+## Write classification
+
+Every MCP write tool is listed here; a test fails when a registered tool that is not read-only is missing from this list. Only the two document-authoring tools are classified against the collection policy.
+
+- Enforced in an `enforced` collection (classified first, then linted on the fully projected document): `create_document`, `update_document`.
+- Not classified, upstream behaviour: `move_document`, `delete_document`, `restore_document`, `create_collection`, `update_collection`, `delete_collection`, `create_comment`, `update_comment`, `delete_comment`, `create_attachment`. They do not author a document body; what they leave behind (a document moved out of its parent's collection, for example) is found by `lint_wiki`.
 
 ## Policy model
 

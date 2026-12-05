@@ -708,6 +708,24 @@ afterAll(() => {
 });
 
 describe("registration and discovery", () => {
+  it("lists every write tool in the write classification of docs/wikilint.md", async () => {
+    const user = await buildUser();
+    const tools = await listTools(await apiKeyToken(user));
+    const writeTools = tools
+      .filter((tool) => tool.annotations?.readOnlyHint !== true)
+      .map((tool) => tool.name);
+    const contract = fs.readFileSync(
+      path.resolve(__dirname, "../../../docs/wikilint.md"),
+      "utf8"
+    );
+    const section = contract.slice(contract.indexOf("## Write classification"));
+
+    expect(writeTools).toContain("update_document");
+    for (const name of writeTools) {
+      expect(section, name).toContain(`\`${name}\``);
+    }
+  });
+
   it("lists both tools with the AD-12 input schemas and read-only annotations", async () => {
     const user = await buildUser();
 

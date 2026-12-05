@@ -24,7 +24,7 @@ If you'd like to run your own copy of Outline or contribute to development then 
 
 This fork is preparing deterministic Wiki linting in Outline's built-in MCP
 server. The agreed design, non-goals, enforcement boundary, and acceptance
-criteria are recorded in [`server/tools/README.md`](server/tools/README.md).
+criteria are recorded in [`server/mcp/README.md`](server/mcp/README.md).
 Implementation must preserve a single standard `/mcp` endpoint so the behavior
 is shared by every MCP client rather than depending on client-specific wiring.
 
