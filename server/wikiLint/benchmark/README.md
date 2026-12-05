@@ -29,11 +29,11 @@ A missing item counts as a deviation, never as a pass. The image digest identifi
 
 ## Explicit shared-host variant
 
-`WIKILINT_BENCH_REFERENCE_PROFILE=shared-host-ssd-v1` selects the adopted [shared-host profile and reproducibility contract](../../../docs/wikilint-gate-1/shared-host-ssd-v1.md). Supply `WIKILINT_BENCH_SHARED_HOST_METADATA` as schema-v1 JSON as documented there. It records attributed topology/storage/preflight evidence, honest shared SMT/ordinary host traffic, fixture isolation, no heavy work and a controller telemetry capture plan. The app cgroup cpuset is detected; PostgreSQL cpuset and socket/core topology are operator declarations requiring external verification. Affinity does not reserve cores exclusively.
+`WIKILINT_BENCH_REFERENCE_PROFILE=shared-host-ssd-v1` selects the shared-host profile (the contract is in git history with the retained Gate 1 documents). Supply `WIKILINT_BENCH_SHARED_HOST_METADATA` as schema-v1 JSON; see `referenceProfile.ts` for the accepted fields. It records attributed topology/storage/preflight evidence, honest shared SMT/ordinary host traffic, fixture isolation, no heavy work and a controller telemetry capture plan. The app cgroup cpuset is detected; PostgreSQL cpuset and socket/core topology are operator declarations requiring external verification. Affinity does not reserve cores exclusively.
 
 This variant keeps both containers at 2 quota-vCPU/4 GiB, on different nonoverlapping physical-core pairs, PostgreSQL 14.2 on actual local NVMe SSD, the final Dockerfile Node 26.12.1/packageManager Yarn 4.11.0, and every workload/budget/derivation rule. Same-host, local-SSD and no-artificial-latency attestations remain `yes`; leave the legacy no-competing-traffic claim false (do not set it to `yes`). A false legacy attestation still invalidates strict runs. Missing or invalid shared metadata never falls back to strict eligibility.
 
-Shared results carry the selected profile name and pending controller window-evidence status. They are not the old same-hardware reference. Compare dataset growth within one run; do not compute cross-hardware timing ratios against historical strict results. The provisioning below describes strict runs; shared provisioning and the two-stage evidence contract are in the linked profile document.
+Shared results carry the selected profile name and pending controller window-evidence status. They are not the old same-hardware reference. Compare dataset growth within one run; do not compute cross-hardware timing ratios against historical strict results. The provisioning below describes strict runs; shared provisioning is described by `referenceProfile.ts`.
 
 ## Provisioning
 
@@ -61,7 +61,7 @@ The harness runs in one process with no queue worker, so a scheduled import task
 On a host without Redis or a queue worker, such as a developer machine, the retained smoke run uses the test harness instead:
 
 ```sh
-WIKILINT_BENCH_SMOKE_OUT=docs/wikilint-gate-1/benchmark/smoke-manifest.json \
+WIKILINT_BENCH_SMOKE_OUT=smoke-manifest.json \
 WIKILINT_BENCH_SEED=wikilint-ad17-smoke-3 \
   vitest run --project server server/wikiLint/benchmark/smokeRun.test.ts
 ```

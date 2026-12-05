@@ -32,8 +32,6 @@ const allowlist: Record<string, string> = {
   "server/wikiLint/core/boundary.test.ts": "server/wikiLint/core/",
   "server/wikiLint/benchmark/smokeRun.test.ts":
     "server/wikiLint/benchmark/harness.ts",
-  "server/wikiLint/benchmark/gate1EvidenceIndex.test.ts":
-    "docs/wikilint-gate-1/evidence-index.md",
   "shared/editor/nodes/urlSanitization.test.ts": "shared/editor/nodes/index.ts",
   "server/wikiLint/layout.test.ts": "server/wikiLint/",
 };

@@ -10,7 +10,7 @@ import { runBenchmark } from "./harness";
  * samples. It runs only when `WIKILINT_BENCH_SMOKE_OUT` names the manifest
  * file to write:
  *
- *   WIKILINT_BENCH_SMOKE_OUT=docs/wikilint-gate-1/benchmark/smoke-manifest.json \
+ *   WIKILINT_BENCH_SMOKE_OUT=smoke-manifest.json \
  *     vitest run --project server server/wikiLint/benchmark/smokeRun.test.ts
  *
  * Its manifest is never Gate 1 evidence.
