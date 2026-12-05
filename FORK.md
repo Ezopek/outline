@@ -49,15 +49,17 @@ no base filter).
    ```
 
    Then adapt or retire carries in separate commits, and update the baseline above in the
-   last one.
+   last one. Nothing else restates the version: other documents point here.
 
 3. **Review PR** (agent): `gh pr create --base upstream-release`. CI runs the full gate on it;
    run only the fast checks locally. `xreview` reviews `git diff origin/upstream-release...HEAD`.
 
-4. **Delegate step: land on `ezop`.** The head commit stays the same. A rebase merge would
-   flatten the merge commit, so the delegate lands it with a merge commit (the `ezop` ruleset
-   allows merge commits) once `gate` and `xreview` are green on that head, then closes the
-   review PR. Agents never merge a sync.
+4. **Delegate step: land on `ezop`.** `ezop` takes changes only through a pull request, so
+   once the review PR is approved the delegate opens a second PR from the same head with
+   base `ezop` (`gh pr create --base ezop --head <branch>`), waits for `gate` and `xreview`
+   on it, and merges it with the merge-commit method (`gh pr merge --merge <PR>`; the
+   `ezop` ruleset allows it). A rebase merge would flatten the merge commit, so it is never
+   used for a sync. Then close the review PR unmerged. Agents never merge a sync.
 
 ## Carried behaviours
 

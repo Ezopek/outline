@@ -23,11 +23,8 @@ classification, or judge whether prose is factually or logically appropriate.
 
 ### Selected version baseline
 
-Implementation targets the deployed Outline `v1.10.1` baseline without upgrading
-to `upstream/main`. `v1.10.1` is an annotated tag: its tag object is
-`9686f7264506a910ed87a4ad8704bafd361a3393`, while the source commit used for this
-branch, builds, and compatibility tests is
-`4a5a616a21be800257dc11cef4263d0dd0412156` (`v1.10.1^{}`).
+Implementation targets the upstream release recorded in `FORK.md` (release, source
+commit and tag object), not `upstream/main`.
 
 Upstream stable releases enter `ezop` as a merge commit following `FORK.md`; urgent
 single fixes between releases stay backports with their own tests. Never merge or
