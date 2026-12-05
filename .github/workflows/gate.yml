@@ -1,0 +1,76 @@
+name: gate
+
+on:
+  pull_request:
+    branches: [ezop]
+  push:
+    branches: [ezop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Required status check `gate` for the maintained trunk. Hosted runner only: the
+# repository is public, so pull request code never runs on our own runners.
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      NODE_OPTIONS: --max-old-space-size=8192
+    services:
+      postgres:
+        image: postgres:14.2
+        env:
+          # Matches DATABASE_URL in .env.test
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: outline-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Publication safeguards contract
+        run: /usr/bin/python3 -B scripts/publication-safeguards.test.py
+      - uses: ./.github/actions/install
+      - name: Lint
+        run: yarn lint --quiet
+      - name: Type-check
+        run: yarn tsc
+      - name: Migrate test database
+        run: yarn sequelize db:migrate
+      - name: Wiki-lint and MCP tool tests
+        run: yarn test:wikilint
+
+  # A red gate on the trunk is otherwise silent: nobody is waiting on a push.
+  alarm:
+    needs: gate
+    if: ${{ failure() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue for the red gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh issue create \
+            --title "gate is red on ezop at ${SHA:0:7}" \
+            --body "The required gate check failed on a push to ezop (${SHA}). Run: ${RUN_URL}"

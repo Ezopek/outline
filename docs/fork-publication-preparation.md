@@ -47,14 +47,17 @@ Source-only, no new publisher, no dispatch or schedule added:
    repository-variable opt-in and nothing relies on secrets being absent.
    Existing upstream-only guards in the image-compression workflow and the CI
    bundle-size job are unchanged.
-2. `ci.yml` and `codeql-analysis.yml` push filters (and the CodeQL
-   pull-request base filter) include the maintained branch alongside `main`.
-   CI pull requests remain unrestricted. CI gets workflow-level
+2. The maintained trunk is `ezop`. `codeql-analysis.yml` push and pull-request
+   filters target `ezop` only. `ci.yml` (the upstream suite) is manual
+   (`workflow_dispatch` only); the required `gate` workflow (`gate.yml`, hosted
+   runner, no path filters) replaces it on pull requests and runs the
+   publication contract, lint, type-check and `yarn test:wikilint`. A red `gate`
+   on a push to `ezop` opens an issue. CI keeps workflow-level
    `permissions: contents: read`; only the `changes` job overrides it with
-   `contents: read` plus `pull-requests: read` (required by the pinned
-   paths-filter on pull requests; a job map replaces, not extends, the workflow
-   default). The CodeQL job keeps its explicit `security-events: write` scope.
-3. A lightweight `publication-contract` CI job runs only
+   `contents: read` plus `pull-requests: read` (a job map replaces, not extends,
+   the workflow default). The CodeQL job keeps its explicit
+   `security-events: write` scope.
+3. A lightweight `publication-contract` CI job (also run by `gate`) runs only
    `scripts/publication-safeguards.test.py` (standard library, no install,
    5-minute timeout, checkout without persisted credentials) and is part of the
    aggregate `ci` job's `needs`, so it is not skipped on documentation-only
