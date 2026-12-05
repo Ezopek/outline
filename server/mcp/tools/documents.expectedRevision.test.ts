@@ -293,3 +293,24 @@ describe.each(PATHS)(
     });
   }
 );
+
+it("reports no revision for an HTML create, which is loaded after its commit", async () => {
+  const { actor, collection } = await setup("baseline");
+
+  const response = await callMcpTool(
+    server,
+    actor.accessToken,
+    "create_document",
+    {
+      title: "Imported",
+      text: "<p>Imported</p>",
+      format: "html",
+      collectionId: collection.id,
+    }
+  );
+
+  expect(response?.result?.isError).toBeUndefined();
+  const body = JSON.parse(response?.result?.content?.[0]?.text ?? "{}");
+  expect(body.success).toBe(true);
+  expect(body).not.toHaveProperty("revision");
+});
