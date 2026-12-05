@@ -13,7 +13,7 @@ import { OPERATION_FAILED } from "../core/registry";
  * whose `VALIDATION_RUNTIME_FAILED` or `VALIDATION_TIMEOUT` may fail open.
  * Fixed by the Story 3.3 criterion 7 rule and confirmed by the retained
  * Gate 1 reference run (source commit `e5e16ec25`,
- * `docs/wikilint-gate-1/benchmark/reference-manifest.json`). It is distinct
+ * kept in git history). It is distinct
  * from the AD-16 snapshot caps and never reuses them.
  */
 export const WRITE_ELIGIBLE_MARKDOWN_BYTES = 131072;
@@ -23,7 +23,7 @@ export const WRITE_ELIGIBLE_MARKDOWN_BYTES = 131072;
  * `VALIDATION_RUNTIME_FAILED` or `VALIDATION_TIMEOUT` may fail open.
  * Fixed by the Story 3.3 criterion 7 rule and confirmed by the retained
  * Gate 1 reference run (source commit `e5e16ec25`,
- * `docs/wikilint-gate-1/benchmark/reference-manifest.json`). It is distinct
+ * kept in git history). It is distinct
  * from the AD-16 snapshot caps and never reuses them.
  */
 export const WRITE_ELIGIBLE_LINK_REFERENCES = 1000;

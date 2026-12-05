@@ -8,7 +8,7 @@ export const monotonicClock: MonotonicClock = () => performance.now();
  * The smallest remainder, in milliseconds, for which a database batch may
  * start. Fixed by the Story 3.3 criterion 7 rule and confirmed by the
  * retained Gate 1 reference run (source commit `e5e16ec25`,
- * `docs/wikilint-gate-1/benchmark/reference-manifest.json`).
+ * kept in git history).
  */
 export const SET_LOCAL_FLOOR_MS = 100;
 
