@@ -6,13 +6,15 @@ import Logger from "@server/logging/Logger";
 import { checkPendingMigrations } from "./utils/startup";
 
 const captured = vi.hoisted(() => ({
-  master: undefined as (() => Promise<void>) | undefined,
+  primary: undefined as (() => Promise<void>) | undefined,
 }));
 
-vi.mock("throng", () => ({
-  default: (options: { master: () => Promise<void> }) => {
-    captured.master = options.master;
-    return Promise.resolve();
+vi.mock("./utils/ClusterManager", () => ({
+  ClusterManager: {
+    start: (options: { primary: () => Promise<void> }) => {
+      captured.primary = options.primary;
+      return Promise.resolve();
+    },
   },
 }));
 
@@ -22,7 +24,7 @@ vi.mock("./utils/startup", () => ({
   configureChildHeapLimit: vi.fn(),
 }));
 
-/** Thrown by the mocked `process.exit` so that `master()` stops there. */
+/** Thrown by the mocked `process.exit` so that `primary()` stops there. */
 const exitSentinel = new Error("process.exit");
 
 let directory: string;
@@ -63,13 +65,13 @@ afterEach(() => {
   }
 });
 
-describe("master", () => {
+describe("primary", () => {
   it("stops on a malformed policy before the migration check", async () => {
     const configPath = path.join(directory, "malformed.json");
     fs.writeFileSync(configPath, '{"schemaVersion":1,');
     process.env.WIKI_LINT_CONFIG_PATH = configPath;
 
-    await expect(captured.master?.()).rejects.toBe(exitSentinel);
+    await expect(captured.primary?.()).rejects.toBe(exitSentinel);
 
     expect(exit).toHaveBeenCalledWith(1);
     expect(checkPendingMigrations).not.toHaveBeenCalled();
@@ -84,7 +86,7 @@ describe("master", () => {
     process.env.WIKI_LINT_CONFIG_PATH = configPath;
     delete process.env.WIKI_LINT_CONFIG_BASE64;
 
-    await captured.master?.();
+    await captured.primary?.();
 
     expect(exit).not.toHaveBeenCalled();
     expect(process.env.WIKI_LINT_CONFIG_BASE64).toBe(bytes.toString("base64"));

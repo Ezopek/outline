@@ -34,7 +34,9 @@ vi.mock("~/components/DocumentContext", () => ({
   useDocumentContext: () => ({ editor: { view, pasteParser } }),
 }));
 vi.mock("~/hooks/usePolicy", () => ({ default: () => ({ update: false }) }));
-vi.mock("~/hooks/useOnScreen", () => ({ default: () => true }));
+vi.mock("~/hooks/useOnScreen", () => ({
+  default: () => [() => undefined, true],
+}));
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

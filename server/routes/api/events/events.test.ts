@@ -844,6 +844,10 @@ describe("#events.list auditWikiLint", () => {
 
   it("keeps the summaries out of the audit log and activity listings", async () => {
     const { admin, member, document } = await buildFixture();
+    // The audit log needs the plan feature; the summaries do not.
+    const planSpy = vi
+      .spyOn(Team.prototype, "plan", "get")
+      .mockReturnValue(Plan.Business);
 
     const listings = [
       await server.post("/api/events.list", admin, {
@@ -868,6 +872,7 @@ describe("#events.list auditWikiLint", () => {
         )
       ).toEqual([]);
     }
+    planSpy.mockRestore();
   });
 
   it("keeps the audit log forbidden on a self-hosted URL", async () => {

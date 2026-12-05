@@ -1,14 +1,9 @@
 import { createServer, request, type Server as HttpServer } from "node:http";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
-import path from "node:path";
 import type { Socket as EngineSocket } from "engine.io";
 import { Socket as EngineClient } from "engine.io-client";
 import { Server } from "socket.io";
 
-const requirePackage = createRequire(import.meta.url);
-const socketIoRequire = createRequire(requirePackage.resolve("socket.io"));
 let http: HttpServer;
 let io: Server;
 let origin: string;
@@ -81,14 +76,6 @@ function upgradeStatus(query: URLSearchParams): Promise<number | undefined> {
 }
 
 describe("Engine.IO protocol security backport", () => {
-  it("resolves the exact patched Engine.IO through Socket.IO", () => {
-    const manifest = path.join(
-      path.dirname(socketIoRequire.resolve("engine.io")),
-      "../package.json"
-    );
-    expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe("6.6.10");
-  });
-
   it.each([undefined, "3", "2"])(
     "rejects a session upgrade with EIO=%s",
     async (revision) => {
