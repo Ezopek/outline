@@ -72,6 +72,7 @@ import {
 } from "@server/wikiLint/application/writeClassification";
 import {
   COLLECTION_CONFLICT,
+  DOCUMENT_CONFLICT,
   OPERATION_FAILED,
 } from "@server/wikiLint/core/registry";
 
@@ -182,6 +183,29 @@ async function optional<T>(
 }
 
 /**
+ * Builds a modeled conflict result.
+ *
+ * @param body - the `error` object of the result.
+ * @returns the `isError` tool result.
+ */
+function conflictResult(body: Record<string, unknown>): CallToolResult {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify({ error: body }) }],
+    isError: true,
+  };
+}
+
+/**
+ * The result of an `update_document` whose `expectedRevision` is stale.
+ *
+ * @param currentRevision - the document's current revision.
+ * @returns the `isError` tool result.
+ */
+function documentConflictResult(currentRevision: number): CallToolResult {
+  return conflictResult({ id: DOCUMENT_CONFLICT, currentRevision });
+}
+
+/**
  * Maps the AD-20 row of an enforced Markdown write to its tool result. A
  * committed write returns the baseline success object for its mode with
  * `validation` appended as the last key of the first block. Its optional
@@ -204,15 +228,9 @@ async function enforcedWriteResult(
 ): Promise<CallToolResult> {
   switch (outcome.row) {
     case 2:
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({ error: { id: COLLECTION_CONFLICT } }),
-          },
-        ],
-        isError: true,
-      };
+      return outcome.currentRevision === undefined
+        ? conflictResult({ id: COLLECTION_CONFLICT })
+        : documentConflictResult(outcome.currentRevision);
     case 3:
     case 5:
       return error(outcome.message);
@@ -229,7 +247,12 @@ async function enforcedWriteResult(
   }
 
   const { document, validation, assembly } = outcome;
-  const fallback = { success: true, id: document.id, validation };
+  const fallback = {
+    success: true,
+    id: document.id,
+    revision: document.revisionCount,
+    validation,
+  };
   try {
     const [breadcrumb, shareUrl, presented] = await Promise.all([
       optional(assembly, () => getDocumentBreadcrumb(document, user)),
@@ -259,6 +282,7 @@ async function enforcedWriteResult(
         success: true,
         ...identity,
         ...(breadcrumb !== undefined && { breadcrumb }),
+        revision: document.revisionCount,
         validation,
       });
     }
@@ -929,6 +953,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               url: document.url,
             }),
             ...(breadcrumb !== undefined && { breadcrumb }),
+            revision: document.revisionCount,
           });
         } catch (message) {
           return error(message);
@@ -1118,6 +1143,14 @@ export function documentTools(server: McpServer, scopes: string[]) {
             .describe(
               "Whether the document should occupy full width of the screen."
             ),
+          expectedRevision: z
+            .number()
+            .int()
+            .min(0)
+            .optional()
+            .describe(
+              'Optional concurrency guard: the revision of the document the edit is based on, as returned by fetch, create_document or a previous update_document. When it differs from the document\'s current revision, nothing is written and the result is an error {"error":{"id":"document_conflict","currentRevision":N}}; re-read the document and retry. Omit to write unconditionally.'
+            ),
         }),
       },
       withTracing("update_document", async (input, context) => {
@@ -1150,6 +1183,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 fullWidth: input.fullWidth,
                 publish: input.publish,
               },
+              expectedRevision: input.expectedRevision,
               reauthorize: () => authorizeUpdateInput(ctx, input),
               audit: { extra: context.http?.authInfo?.extra, enteredAt },
               signal: context.mcpReq.signal,
@@ -1172,7 +1206,8 @@ export function documentTools(server: McpServer, scopes: string[]) {
             });
           }
 
-          // Returns null when the update persisted nothing.
+          // Returns null when the update persisted nothing, or the current
+          // revision (a number) when the caller's expected one is stale.
           const updated = await sequelize.transaction(async (transaction) => {
             ctx.state.transaction = transaction;
             ctx.context.transaction = transaction;
@@ -1184,15 +1219,43 @@ export function documentTools(server: McpServer, scopes: string[]) {
               transaction,
             });
 
+            // Runs once the actor is authorized, so a stale revision is only
+            // reported to a user who may update the document. It compares
+            // under the row lock the write then holds, so no write can land
+            // between the comparison and this one.
+            const staleRevision = async () => {
+              if (input.expectedRevision === undefined) {
+                return undefined;
+              }
+              const locked = await Document.unscoped().findOne({
+                attributes: ["id", "revisionCount"],
+                where: { id: document.id },
+                transaction,
+                lock: transaction.LOCK.NO_KEY_UPDATE,
+                paranoid: false,
+              });
+              return locked && locked.revisionCount !== input.expectedRevision
+                ? locked.revisionCount
+                : undefined;
+            };
+
             if (input.publish === false) {
               authorize(user, "unpublish", document);
 
-              return document.unpublishWithCtx(ctx, {
-                detach: false,
-              });
+              return (
+                (await staleRevision()) ??
+                document.unpublishWithCtx(ctx, {
+                  detach: false,
+                })
+              );
             }
 
             authorize(user, "update", document);
+
+            const stale = await staleRevision();
+            if (stale !== undefined) {
+              return stale;
+            }
 
             // The collection is only used when publishing a draft that has
             // none, so the personal collection is only created in that case.
@@ -1229,6 +1292,9 @@ export function documentTools(server: McpServer, scopes: string[]) {
             return result.revisionCount === revisionCount ? null : result;
           });
 
+          if (typeof updated === "number") {
+            return documentConflictResult(updated);
+          }
           if (!updated) {
             return error(
               "The update resulted in no changes to the document. Ensure at least one field is provided and differs from the current document."
@@ -1248,6 +1314,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 url: updated.url,
               }),
               ...(breadcrumb !== undefined && { breadcrumb }),
+              revision: updated.revisionCount,
             });
           }
 

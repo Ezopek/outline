@@ -85,7 +85,8 @@ export type EnforcedClassification = Extract<
 >;
 
 /**
- * The AD-20 row an enforced Markdown write ends in: 2 conflict, 3 aborted
+ * The AD-20 row an enforced Markdown write ends in: 2 conflict (a concurrent
+ * collection change, or, with `currentRevision`, a stale `expectedRevision`), 3 aborted
  * before the decision, 4 rejected, 5 aborted after the decision, 6
  * committed, or 7 unestablished. A committed write carries its AD-11
  * post-commit assembly deadline, started once the commit was established
@@ -94,7 +95,7 @@ export type EnforcedClassification = Extract<
  * remains.
  */
 export type EnforcedWriteOutcome =
-  | { row: 2 }
+  | { row: 2; currentRevision?: number }
   | { row: 3 | 5; message: string }
   | { row: 4; validation: WriteValidation }
   | {
@@ -361,6 +362,13 @@ export interface AttemptPlan {
    * @returns the post-operation collection.
    */
   reauthorize(): Promise<string | null | undefined>;
+  /**
+   * Called after `reauthorize`, under the document lock.
+   *
+   * @returns the document's current revision when the caller's expected one
+   *   is stale, otherwise undefined.
+   */
+  staleRevision?(): number | undefined;
   /** P4: projects from the re-fetched state. */
   project(): Promise<ProjectedDocument>;
   /**
@@ -569,6 +577,11 @@ async function attempt(
       if ((await plan.reauthorize()) !== collectionId) {
         await enforcement.rollback();
         return { row: 2 };
+      }
+      const currentRevision = plan.staleRevision?.();
+      if (currentRevision !== undefined) {
+        await enforcement.rollback();
+        return { row: 2, currentRevision };
       }
 
       // P4: project from the locked state.
@@ -862,6 +875,8 @@ export function enforceMarkdownUpdate(
     audit: RequestAuditInput;
     documentId: string;
     input: MarkdownUpdateInput;
+    /** The revision the caller read; a different current one is a conflict. */
+    expectedRevision?: number;
     reauthorize: () => Promise<{
       document: Document;
       collectionId: string | null | undefined;
@@ -869,6 +884,7 @@ export function enforceMarkdownUpdate(
   }
 ): Promise<EnforcedWriteOutcome> {
   const { ctx, classification, documentId, input, reauthorize } = args;
+  const { expectedRevision } = args;
   let prepared: PreparedMarkdownUpdate;
   let document: Document;
   const target = { operation: "update_document" as const, documentId };
@@ -887,6 +903,11 @@ export function enforceMarkdownUpdate(
       document = reauthorized.document;
       return reauthorized.collectionId;
     },
+    staleRevision: () =>
+      expectedRevision !== undefined &&
+      document.revisionCount !== expectedRevision
+        ? document.revisionCount
+        : undefined,
     project: () =>
       projectMarkdownUpdate({
         prepared,

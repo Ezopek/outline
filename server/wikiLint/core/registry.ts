@@ -20,6 +20,9 @@ export const POLICY_NOT_CONFIGURED = "POLICY_NOT_CONFIGURED";
 /** The stable tool-execution error identifier for a concurrent collection change. */
 export const COLLECTION_CONFLICT = "collection_conflict";
 
+/** The stable tool-execution error identifier for a stale `expectedRevision`. */
+export const DOCUMENT_CONFLICT = "document_conflict";
+
 /** The fixed AD-20 message of a failure that has no modeled result. */
 export const OPERATION_FAILED = "The operation could not be completed";
 

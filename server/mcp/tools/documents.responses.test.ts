@@ -611,7 +611,7 @@ describe("failed enrichments", () => {
       name: "the breadcrumb throws on a replace",
       patch: false,
       seam: "breadcrumb",
-      keys: ["success", "id", "title", "url", "validation"],
+      keys: ["success", "id", "title", "url", "revision", "validation"],
       echo: false,
     },
     {
@@ -632,7 +632,7 @@ describe("failed enrichments", () => {
       name: "the presentation throws on a patch",
       patch: true,
       seam: "presentDocument",
-      keys: ["success", "id", "validation"],
+      keys: ["success", "id", "revision", "validation"],
       fallback: true,
       echo: false,
     },
@@ -640,7 +640,7 @@ describe("failed enrichments", () => {
       name: "pathToUrl throws on a replace",
       patch: false,
       seam: "pathToUrl",
-      keys: ["success", "id", "validation"],
+      keys: ["success", "id", "revision", "validation"],
       fallback: true,
       echo: false,
     },
@@ -648,7 +648,7 @@ describe("failed enrichments", () => {
       name: "pathToUrl throws on a patch",
       patch: true,
       seam: "pathToUrl",
-      keys: ["success", "id", "validation"],
+      keys: ["success", "id", "revision", "validation"],
       fallback: true,
       echo: true,
     },
@@ -703,7 +703,7 @@ describe("failed enrichments", () => {
       expect(Object.keys(baselineFirst)).toEqual(
         patch
           ? ["document", "breadcrumb", "shareUrl"]
-          : ["success", "id", "title", "url", "breadcrumb"]
+          : ["success", "id", "title", "url", "breadcrumb", "revision"]
       );
       expect(Object.keys(first)).toEqual(keys);
       const validation = {
@@ -715,7 +715,12 @@ describe("failed enrichments", () => {
         systemFailures: [],
       };
       if (fallback) {
-        expect(first).toEqual({ success: true, id: document.id, validation });
+        expect(first).toEqual({
+          success: true,
+          id: document.id,
+          revision: expect.any(Number),
+          validation,
+        });
       } else {
         expect(first.validation).toEqual(validation);
         if (patch) {
@@ -771,6 +776,7 @@ describe("the post-commit assembly bound", () => {
       "id",
       "title",
       "url",
+      "revision",
       "validation",
     ]);
     expect(first.success).toBe(true);
@@ -886,6 +892,7 @@ describe("the post-commit assembly bound", () => {
     expect(validatedBlock(response)).toEqual({
       success: true,
       id: document.id,
+      revision: expect.any(Number),
       validation,
     });
   }, 15000);
@@ -919,6 +926,7 @@ describe("the post-commit assembly bound", () => {
     expect(validatedBlock(response)).toEqual({
       success: true,
       id: document.id,
+      revision: expect.any(Number),
       validation,
     });
   }, 15000);
@@ -1243,6 +1251,7 @@ describe("tool discovery", () => {
       "color",
       "publish",
       "fullWidth",
+      "expectedRevision",
     ],
   };
 

@@ -54,6 +54,17 @@ edit with Outline's own transformation semantics. Linting only the incoming text
 fragment is incorrect. A failed lint must not partially save the document or
 leave externally visible side effects.
 
+`update_document` also takes an optional integer `expectedRevision`, the
+document's revision from `fetch`, or from a `create_document` or
+`update_document` response (`revision`). It works in every edit mode and on both
+write paths. When it differs from the current revision, nothing is persisted and
+the tool returns an `isError` result whose text is
+`{"error":{"id":"document_conflict","currentRevision":<n>}}`; re-read and retry.
+The comparison runs under the document's row lock, in the write's own
+transaction. Without it the write is unconditional, as before. The revision rises
+whenever the persisted content changes, including collaborative-editor saves
+whose Markdown is identical, so a conflict does not always mean the text differs.
+
 Errors block MCP create and update operations into collections whose policy
 enforces writes. Warnings are returned but do not block writes. Tool responses
 use stable machine-readable issue codes rather than requiring clients to parse
