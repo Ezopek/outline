@@ -1,8 +1,8 @@
 name: gate
 
 on:
+  # No base filter: a release-sync pull request targets the mirror branch (FORK.md).
   pull_request:
-    branches: [ezop]
   push:
     branches: [ezop]
   workflow_dispatch:
