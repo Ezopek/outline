@@ -825,7 +825,6 @@ export function documentTools(server: McpServer, scopes: string[]) {
         const enteredAt = monotonicClock();
         const enteredAtEpochMs = Date.now();
         try {
-          const { parentDocumentId } = input;
           const ctx = buildAPIContext(context);
           const { user } = ctx.state.auth;
 
@@ -849,7 +848,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 color: input.color,
                 fullWidth: input.fullWidth,
                 publish: input.publish !== false,
-                parentDocumentId,
+                parentDocumentId: parentDocument?.id,
                 sourceMetadata: input.sourceFileName
                   ? {
                       fileName: input.sourceFileName,
@@ -883,7 +882,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
                 color: input.color,
                 fullWidth: input.fullWidth,
                 publish: input.publish !== false,
-                parentDocumentId,
+                parentDocumentId: parentDocument?.id,
                 sourceFileName: input.sourceFileName,
               },
               extra: context.http?.authInfo?.extra,

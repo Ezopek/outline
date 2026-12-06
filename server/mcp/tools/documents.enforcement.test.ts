@@ -1865,6 +1865,39 @@ describe("enforced Markdown writes", () => {
     expect(stored.text).toContain("Appended with state");
   });
 
+  it.each(["id", "urlId"] as const)(
+    "creates under a parent given by its %s",
+    async (key) => {
+      const actor = await buildOAuthUser();
+      const { user } = actor;
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const parent = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+        text: VALID,
+      });
+      configure([[collection, "enforced"]]);
+
+      const response = await callMcpTool(
+        server,
+        actor.accessToken,
+        "create_document",
+        { title: "Child", text: VALID, parentDocumentId: parent[key] }
+      );
+
+      expect(response?.result?.isError).toBeUndefined();
+      const created = JSON.parse(response?.result?.content?.[0]?.text ?? "");
+      const stored = await Document.unscoped().findByPk(created.id, {
+        rejectOnEmpty: true,
+      });
+      expect(stored.parentDocumentId).toBe(parent.id);
+    }
+  );
+
   it("returns collection_conflict when the parent moves before the transaction locks", async () => {
     const actor = await buildOAuthUser();
     const { user } = actor;
