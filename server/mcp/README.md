@@ -66,6 +66,10 @@ whenever the persisted content changes, including collaborative-editor saves
 whose Markdown is identical, so a conflict does not always mean the text differs.
 An HTML `create_document` reports no `revision`, because that document is loaded
 after its commit; call `fetch` for it.
+Limit: the guard detects changes saved by guarded writers and by writes that
+saved a different revision. Two unguarded writers racing in the same window can
+both save the same revision number (upstream behavior, unchanged), so a guarded
+client cannot tell their writes apart.
 
 Errors block MCP create and update operations into collections whose policy
 enforces writes. Warnings are returned but do not block writes. Tool responses
