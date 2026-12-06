@@ -518,6 +518,38 @@ describe("enforced HTML creates", () => {
     }
   );
 
+  it.each(["id", "urlId"] as const)(
+    "creates under a parent given by its %s",
+    async (key) => {
+      const { user, accessToken, collection } = await fixture();
+      const parent = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+      });
+      configure([[collection, "enforced"]]);
+
+      const response = await callMcpTool(
+        server,
+        accessToken,
+        "create_document",
+        {
+          title: "Child",
+          text: VALID_HTML,
+          format: "html",
+          parentDocumentId: parent[key],
+        }
+      );
+
+      expect(response?.result?.isError).toBeUndefined();
+      const created = JSON.parse(response?.result?.content?.[0]?.text ?? "");
+      const stored = await Document.unscoped().findByPk(created.id, {
+        rejectOnEmpty: true,
+      });
+      expect(stored.parentDocumentId).toBe(parent.id);
+    }
+  );
+
   it("rejects exactly as the Markdown create of the same body, without any effect", async () => {
     const { user, accessToken, collection } = await fixture();
     configure([[collection, "enforced"]]);
