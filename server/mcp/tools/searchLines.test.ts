@@ -19,7 +19,7 @@ type Payload = { results: Page[]; nextOffset?: number };
 
 async function search(
   accessToken: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Promise<Payload & { raw: string }> {
   const res = await callMcpTool(server, accessToken, "search_lines", args);
   const raw = res?.result?.content?.[0]?.text ?? "";
@@ -32,7 +32,7 @@ async function search(
 /** Follows nextOffset until the scan is exhausted. */
 async function searchAll(
   accessToken: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Promise<{ pages: Page[]; calls: number; maxLength: number }> {
   const pages: Page[] = [];
   let offset: number | undefined = 0;
@@ -128,7 +128,7 @@ describe("search_lines", () => {
     });
 
     expect(results.map((r) => r.document.id).sort()).toEqual(
-      [linked.id, pathed.id].sort()
+      [linked.id, pathed.id].sort(),
     );
   });
 
@@ -233,7 +233,7 @@ describe("search_lines", () => {
       includeArchived: true,
     });
     expect(withArchived.results.map((r) => r.document.id).sort()).toEqual(
-      [live.id, archived.id].sort()
+      [live.id, archived.id].sort(),
     );
   });
 
@@ -268,8 +268,110 @@ describe("search_lines", () => {
       documentId: parent.id,
     });
     expect(results.map((r) => r.document.id).sort()).toEqual(
-      [parent.id, child.id].sort()
+      [parent.id, child.id].sort(),
     );
+  });
+
+  describe("excludeDocumentIds", () => {
+    async function tree() {
+      const { user, accessToken } = await buildOAuthUser();
+      const collection = await buildCollection({
+        teamId: user.teamId,
+        userId: user.id,
+      });
+      const base = {
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+      };
+      const logs = await buildDocument({ ...base, text: "exclword logs" });
+      const logChild = await buildDocument({
+        ...base,
+        parentDocumentId: logs.id,
+        text: "exclword log child",
+      });
+      const logGrandchild = await buildDocument({
+        ...base,
+        parentDocumentId: logChild.id,
+        text: "exclword log grandchild",
+      });
+      const keep: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        keep.push((await buildDocument({ ...base, text: "exclword keep" })).id);
+      }
+      return {
+        user,
+        accessToken,
+        collection,
+        logs,
+        logChild,
+        logGrandchild,
+        keep,
+      };
+    }
+
+    it("leaves out the page and all descendants, paging completely", async () => {
+      const { accessToken, collection, logs, keep } = await tree();
+      const args = { query: "exclword", collectionId: collection.id, limit: 2 };
+      const all = await searchAll(accessToken, args);
+      expect(all.pages).toHaveLength(8);
+      const excluded = await searchAll(accessToken, {
+        ...args,
+        excludeDocumentIds: [logs.id],
+      });
+      const ids = excluded.pages.map((p) => p.document.id);
+      expect(ids.sort()).toEqual([...keep].sort());
+      expect(excluded.calls).toBe(3);
+    });
+
+    it("behaves as before when omitted or empty", async () => {
+      const { accessToken, collection } = await tree();
+      const args = { query: "exclword", collectionId: collection.id, limit: 3 };
+      const plain = await search(accessToken, args);
+      const empty = await search(accessToken, {
+        ...args,
+        excludeDocumentIds: [],
+      });
+      expect(empty.raw).toBe(plain.raw);
+      expect(plain.nextOffset).toBe(3);
+    });
+
+    it("answers alike for unreadable, missing and match-less pages", async () => {
+      const { user, accessToken, collection } = await tree();
+      const other = await buildUser();
+      const secretCollection = await buildCollection({
+        teamId: user.teamId,
+        userId: other.id,
+        permission: null,
+      });
+      const secret = await buildDocument({
+        teamId: user.teamId,
+        userId: other.id,
+        collectionId: secretCollection.id,
+        text: "nothing",
+      });
+      const quiet = await buildDocument({
+        teamId: user.teamId,
+        userId: user.id,
+        collectionId: collection.id,
+        text: "nothing",
+      });
+      const args = { query: "exclword", collectionId: collection.id };
+      const reference = await search(accessToken, {
+        ...args,
+        excludeDocumentIds: [quiet.id],
+      });
+      const unreadable = await search(accessToken, {
+        ...args,
+        excludeDocumentIds: [secret.id],
+      });
+      const missing = await search(accessToken, {
+        ...args,
+        excludeDocumentIds: ["6f1c0b1e-2a3d-4c5e-8f90-123456789abc", "nope"],
+      });
+      expect(unreadable.raw).toBe(reference.raw);
+      expect(missing.raw).toBe(reference.raw);
+    });
   });
 
   it("caps matches per document and pages through documents", async () => {
@@ -336,10 +438,10 @@ describe("search_lines", () => {
 
     // Single-answer lookups: one page holds the answering line.
     const filler = Array.from({ length: 60 }, (_, i) => `row ${i}`).join(
-      "\n\n"
+      "\n\n",
     );
     const answer = await make(
-      `${filler}\n\nthe alpha-setting is 42\n\n${filler}`
+      `${filler}\n\nthe alpha-setting is 42\n\n${filler}`,
     );
     // Text only inside a link URL (3 pages) or a path (7 pages).
     for (let i = 0; i < 3; i++) {

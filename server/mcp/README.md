@@ -223,7 +223,9 @@ matching lines with context in one call.
 
 - Input: `query` (2–200 characters, literal, case-insensitive, never a
   pattern), optional `collectionId` and/or `documentId` (the page and its
-  subtree), `includeArchived`, `contextLines` (default 2, max 10),
+  subtree), `excludeDocumentIds` (up to 50 pages, each left out together with
+  all its descendants; ids that are unreadable or missing are ignored, so the
+  response does not reveal them; paging stays stable), `includeArchived`, `contextLines` (default 2, max 10),
   `offset`/`limit` (default 20, max 50) and `maxMatchesPerDocument`
   (default 10, max 50). Each returned line is cut to about 400 characters
   around the match.

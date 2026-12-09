@@ -38,7 +38,7 @@ type LineMatch = {
 export function windowLine(
   line: string,
   matchIndex = 0,
-  matchLength = 0
+  matchLength = 0,
 ): string {
   if (line.length <= WINDOW) {
     return line;
@@ -46,7 +46,7 @@ export function windowLine(
   const center = matchIndex + Math.floor(matchLength / 2);
   const start = Math.max(
     0,
-    Math.min(center - Math.floor(WINDOW / 2), line.length - WINDOW)
+    Math.min(center - Math.floor(WINDOW / 2), line.length - WINDOW),
   );
   const end = Math.min(line.length, start + WINDOW);
   return `${start > 0 ? "…" : ""}${line.slice(start, end)}${
@@ -69,7 +69,7 @@ export function findLineMatches(
   markdown: string,
   query: string,
   contextLines: number,
-  maxMatches: number
+  maxMatches: number,
 ): { matches: LineMatch[]; truncated: boolean } {
   const lines = markdown.split("\n");
   const needle = query.toLowerCase();
@@ -107,7 +107,7 @@ export function findLineMatches(
  */
 async function subtreeIds(document: Document, includeArchived: boolean) {
   const children = await document.findAllChildDocumentIds(
-    includeArchived ? undefined : { archivedAt: null }
+    includeArchived ? undefined : { archivedAt: null },
   );
   return [document.id, ...children];
 }
@@ -129,7 +129,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
     {
       title: "Search lines",
       description:
-        "Finds literal text (case-insensitive, no patterns) in published documents and returns the matching lines with surrounding context, in one call. Unlike list_documents it also finds text that only appears in a path or in a link URL, and it needs no follow-up fetch. Line numbers refer to the markdown returned by fetch. Pages are examined in a stable order; when nextOffset is present, call again with it as offset to continue.",
+        "Finds literal text (case-insensitive, no patterns) in published documents and returns the matching lines with surrounding context, in one call. Unlike list_documents it also finds text that only appears in a path or in a link URL, and it needs no follow-up fetch. Line numbers refer to the markdown returned by fetch. Pass excludeDocumentIds to leave out pages together with all their descendants. Pages are examined in a stable order; when nextOffset is present, call again with it as offset to continue.",
       annotations: {
         destructiveHint: false,
         idempotentHint: true,
@@ -154,7 +154,14 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           .boolean()
           .optional()
           .describe(
-            "Whether to include archived documents. Defaults to false."
+            "Whether to include archived documents. Defaults to false.",
+          ),
+        excludeDocumentIds: z
+          .array(z.string())
+          .max(50)
+          .optional()
+          .describe(
+            "Documents to leave out, each together with all of its descendant documents. Ids you cannot read or that do not exist are ignored. Default: none.",
           ),
         contextLines: z.coerce
           .number()
@@ -193,12 +200,13 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           collectionId,
           documentId,
           includeArchived,
+          excludeDocumentIds,
           contextLines,
           offset,
           limit,
           maxMatchesPerDocument,
         },
-        extra
+        extra,
       ) => {
         try {
           const user: User = getActorFromContext(extra);
@@ -240,6 +248,25 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
               value: await subtreeIds(root, !!includeArchived),
             });
           }
+          // Exclusion roots go through the same read check as the search;
+          // one the caller cannot read or that is missing is ignored, so the
+          // response is the same as for a readable page without matches.
+          const excluded = new Set<string>();
+          for (const id of new Set(excludeDocumentIds ?? [])) {
+            const root = await Document.findByPk(id, { userId: user.id });
+            if (root && can(user, "read", root)) {
+              for (const excludedId of await subtreeIds(root, true)) {
+                excluded.add(excludedId);
+              }
+            }
+          }
+          if (excluded.size > 0) {
+            filters.push({
+              field: "id",
+              operator: "notIn",
+              value: [...excluded],
+            });
+          }
           const filter = combineFilters(filters);
 
           const provider = SearchProviderManager.getProvider();
@@ -278,7 +305,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
                   typeof text === "string" ? text : "",
                   query,
                   context,
-                  maxMatches
+                  maxMatches,
                 );
                 if (matches.length > 0) {
                   results.push({
@@ -324,7 +351,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
         } catch (message) {
           return error(message);
         }
-      }
-    )
+      },
+    ),
   );
 }
