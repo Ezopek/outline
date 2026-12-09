@@ -252,7 +252,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           // one the caller cannot read or that is missing is ignored, so the
           // response is the same as for a readable page without matches.
           const excluded = new Set<string>();
-          for (const id of new Set(excludeDocumentIds ?? [])) {
+          for (const id of new Set<string>(excludeDocumentIds ?? [])) {
             const root = await Document.findByPk(id, { userId: user.id });
             if (root && can(user, "read", root)) {
               for (const excludedId of await subtreeIds(root, true)) {
