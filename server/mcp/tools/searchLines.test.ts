@@ -369,6 +369,8 @@ describe("search_lines", () => {
         ...args,
         excludeDocumentIds: ["6f1c0b1e-2a3d-4c5e-8f90-123456789abc", "nope"],
       });
+      const none = await search(accessToken, args);
+      expect(reference.raw).toBe(none.raw);
       expect(unreadable.raw).toBe(reference.raw);
       expect(missing.raw).toBe(reference.raw);
     });

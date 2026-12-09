@@ -250,7 +250,9 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           }
           // Exclusion roots go through the same read check as the search;
           // one the caller cannot read or that is missing is ignored, so the
-          // response is the same as for a readable page without matches.
+          // response is the same as for a readable page without matches. Excluded
+          // pages are skipped while scanning, not filtered out, so candidate
+          // offsets do not depend on the exclusion.
           const excluded = new Set<string>();
           for (const id of new Set<string>(excludeDocumentIds ?? [])) {
             const root = await Document.findByPk(id, { userId: user.id });
@@ -259,13 +261,6 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
                 excluded.add(excludedId);
               }
             }
-          }
-          if (excluded.size > 0) {
-            filters.push({
-              field: "id",
-              operator: "notIn",
-              value: [...excluded],
-            });
           }
           const filter = combineFilters(filters);
 
@@ -295,7 +290,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
             for (const doc of candidates) {
               position += 1;
               scanned += 1;
-              if (can(user, "read", doc)) {
+              if (!excluded.has(doc.id) && can(user, "read", doc)) {
                 // The same markdown `fetch` returns, so line numbers agree.
                 const { text } = await presentDocument(doc, {
                   includeData: false,
