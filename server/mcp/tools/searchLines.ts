@@ -7,6 +7,7 @@ import SearchProviderManager from "@server/utils/SearchProviderManager";
 import type { Filter } from "@shared/helpers/FilterHelper";
 import AuthenticationHelper from "@shared/helpers/AuthenticationHelper";
 import { SortFilter, DirectionFilter } from "@shared/types";
+import { hiddenDocumentIds, subtreeIds } from "../hiddenDocuments";
 import { presentDocument } from "./documents";
 import { error, getActorFromContext, pathToUrl, withTracing } from "../util";
 
@@ -99,20 +100,6 @@ export function findLineMatches(
 }
 
 /**
- * Lists the ids of a page and all of its descendants.
- *
- * @param document - the root page.
- * @param includeArchived - whether archived descendants are included.
- * @returns the ids, root first.
- */
-async function subtreeIds(document: Document, includeArchived: boolean) {
-  const children = await document.findAllChildDocumentIds(
-    includeArchived ? undefined : { archivedAt: null },
-  );
-  return [document.id, ...children];
-}
-
-/**
  * Registers the read-only "search_lines" MCP tool, available under the same
  * scope as "list_documents".
  *
@@ -129,7 +116,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
     {
       title: "Search lines",
       description:
-        "Finds literal text (case-insensitive, no patterns) in published documents and returns the matching lines with surrounding context, in one call. Unlike list_documents it also finds text that only appears in a path or in a link URL, and it needs no follow-up fetch. Line numbers refer to the markdown returned by fetch. Pass excludeDocumentIds to leave out pages together with all their descendants. Pages are examined in a stable order; when nextOffset is present, call again with it as offset to continue.",
+        "Finds literal text (case-insensitive, no patterns) in published documents and returns the matching lines with surrounding context, in one call. Unlike list_documents it also finds text that only appears in a path or in a link URL, and it needs no follow-up fetch. Line numbers refer to the markdown returned by fetch. Some pages chosen by the server administrator, with their subpages, are hidden from results by default; set includeHidden to true to search them too. Pass excludeDocumentIds to leave out pages together with all their descendants. Pages are examined in a stable order; when nextOffset is present, call again with it as offset to continue.",
       annotations: {
         destructiveHint: false,
         idempotentHint: true,
@@ -156,6 +143,10 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           .describe(
             "Whether to include archived documents. Defaults to false.",
           ),
+        includeHidden: z
+          .boolean()
+          .optional()
+          .describe("Also search pages hidden by default. Default false."),
         excludeDocumentIds: z
           .array(z.string())
           .max(50)
@@ -200,6 +191,7 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
           collectionId,
           documentId,
           includeArchived,
+          includeHidden,
           excludeDocumentIds,
           contextLines,
           offset,
@@ -236,17 +228,28 @@ export function searchLinesTool(server: McpServer, scopes: string[]) {
               value: collectionId,
             });
           }
+          let scopeId: string | undefined;
           if (documentId) {
             const root = await Document.findByPk(documentId, {
               userId: user.id,
               rejectOnEmpty: true,
             });
             authorize(user, "read", root);
+            scopeId = root.id;
             filters.push({
               field: "id",
               operator: "in",
               value: await subtreeIds(root, !!includeArchived),
             });
+          }
+          // Pages hidden by the server configuration are filtered in the query
+          // for callers who can read their roots, so scanning is spent on
+          // visible pages only. A scope inside the hidden set is searched.
+          if (!includeHidden) {
+            const hidden = await hiddenDocumentIds(user, scopeId);
+            if (hidden.length > 0) {
+              filters.push({ field: "id", operator: "notIn", value: hidden });
+            }
           }
           // Exclusion roots go through the same read check as the search;
           // one the caller cannot read or that is missing is ignored, so the
