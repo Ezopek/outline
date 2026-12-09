@@ -75,6 +75,7 @@ import {
   DOCUMENT_CONFLICT,
   OPERATION_FAILED,
 } from "@server/wikiLint/core/registry";
+import { hiddenDocumentIds } from "../hiddenDocuments";
 
 /**
  * Presents a document for a tool response. Adds MCP-specific fields
@@ -469,7 +470,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
       {
         title: "Search documents",
         description:
-          "Searches documents the user has access to. Performs full-text search across document content when a query is provided, or lists recent documents when no query is given. Archived documents are excluded unless includeArchived is set. Optionally filter by collection. To retrieve the full contents or hierarchy of a specific collection, use list_collection_documents instead.",
+          "Searches documents the user has access to. Performs full-text search across document content when a query is provided, or lists recent documents when no query is given. Archived documents are excluded unless includeArchived is set. When a query is given, some pages chosen by the server administrator, with their subpages, are hidden by default; set includeHidden to true to search them too. Optionally filter by collection. To retrieve the full contents or hierarchy of a specific collection, use list_collection_documents instead.",
         annotations: {
           destructiveHint: false,
           idempotentHint: true,
@@ -488,6 +489,12 @@ export function documentTools(server: McpServer, scopes: string[]) {
             .optional()
             .describe(
               "Whether to include archived documents in the results. Defaults to false, as archived documents are usually outdated."
+            ),
+          includeHidden: z
+            .boolean()
+            .optional()
+            .describe(
+              "With a query, also search pages hidden by default. Defaults to false."
             ),
           offset: z.coerce
             .number()
@@ -508,7 +515,10 @@ export function documentTools(server: McpServer, scopes: string[]) {
       },
       withTracing(
         "list_documents",
-        async ({ query, includeArchived, offset, limit, ...input }, extra) => {
+        async (
+          { query, includeArchived, includeHidden, offset, limit, ...input },
+          extra
+        ) => {
           try {
             const user = getActorFromContext(extra);
             const effectiveOffset = offset ?? 0;
@@ -550,6 +560,14 @@ export function documentTools(server: McpServer, scopes: string[]) {
                   value: collectionId,
                 });
               }
+              const hidden = includeHidden ? [] : await hiddenDocumentIds(user);
+              if (hidden.length > 0) {
+                searchFilters.push({
+                  field: "id",
+                  operator: "notIn",
+                  value: hidden,
+                });
+              }
               const [{ results, total }, exactMatchCandidate] =
                 await Promise.all([
                   searchProvider.searchForUser(user, {
@@ -570,6 +588,7 @@ export function documentTools(server: McpServer, scopes: string[]) {
               const exactMatch =
                 exactMatchCandidate &&
                 can(user, "read", exactMatchCandidate) &&
+                !hidden.includes(exactMatchCandidate.id) &&
                 (!collectionId ||
                   exactMatchCandidate.collectionId === collectionId)
                   ? exactMatchCandidate
