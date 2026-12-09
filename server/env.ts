@@ -13,6 +13,8 @@ import {
   IsIn,
   IsBoolean,
   Min,
+  IsUUID,
+  ArrayMaxSize,
 } from "class-validator";
 import { uniq } from "es-toolkit/compat";
 import { languages } from "@shared/i18n";
@@ -27,6 +29,10 @@ import {
 } from "@server/utils/validators";
 import Deprecated from "./models/decorators/Deprecated";
 import { getArg } from "./utils/args";
+import {
+  MAX_HIDDEN_DOCUMENT_IDS,
+  parseHiddenDocumentIds,
+} from "./utils/hiddenDocumentIds";
 import { Public, PublicEnvironmentRegister } from "./utils/decorators/Public";
 
 export class Environment {
@@ -894,6 +900,18 @@ export class Environment {
   @IsOptional()
   public ALLOWED_PRIVATE_IP_ADDRESSES = this.toOptionalCommaList(
     environment.ALLOWED_PRIVATE_IP_ADDRESSES
+  );
+
+  /**
+   * Comma-separated page UUIDs. Each page and its whole subtree is left out of
+   * the MCP search tools unless the caller passes includeHidden. An invalid
+   * entry stops startup.
+   */
+  @IsOptional()
+  @IsUUID("all", { each: true })
+  @ArrayMaxSize(MAX_HIDDEN_DOCUMENT_IDS)
+  public MCP_SEARCH_HIDDEN_DOCUMENT_IDS = parseHiddenDocumentIds(
+    environment.MCP_SEARCH_HIDDEN_DOCUMENT_IDS
   );
 
   /**
