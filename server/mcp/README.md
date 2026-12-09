@@ -223,7 +223,7 @@ matching lines with context in one call.
 
 - Input: `query` (2–200 characters, literal, case-insensitive, never a
   pattern), optional `collectionId` and/or `documentId` (the page and its
-  subtree), `excludeDocumentIds` (up to 50 pages, each left out together with
+  subtree), `includeHidden` (see below), `excludeDocumentIds` (up to 50 pages, each left out together with
   all its descendants; ids that are unreadable or missing are ignored, so the
   response does not reveal them; paging stays stable), `includeArchived`, `contextLines` (default 2, max 10),
   `offset`/`limit` (default 20, max 50) and `maxMatchesPerDocument`
@@ -246,3 +246,38 @@ as a value, a command or a setting, rather than the page, or when the text only
 occurs inside a path or a link URL, which `list_documents` (word-based search)
 does not index. Use `list_documents` to find pages by topic, and `fetch` for
 the whole page.
+
+## Pages hidden from search by default
+
+`MCP_SEARCH_HIDDEN_DOCUMENT_IDS` (server environment, comma-separated page
+UUIDs, at most 50; an invalid entry stops startup) names pages that
+`search_lines` and the `query` branch of `list_documents` leave out together
+with their whole subtree, archived pages included. Both tools take
+`includeHidden` (default false); `true` searches those pages too. Hiding is an
+`id notIn` filter inside the search query, so scanning is spent on visible
+pages only, unlike `excludeDocumentIds`, which is skipped while scanning.
+Responses carry no count or flag of hidden matches. Edge-case decisions:
+
+- **K1 scope.** A `search_lines` `documentId` that is a hidden root or lies in a
+  hidden subtree is searched without `includeHidden`, with nothing hidden for
+  that call. A `documentId` above a hidden root still hides it. `collectionId`
+  never un-hides. `list_documents` has no `documentId`.
+- **K2 browsing.** `list_documents` without `query`, `list_collection_documents`
+  and `fetch` are unchanged.
+- **K3 change.** A new root needs a restart; pages added under, moved under or
+  moved out of a root are hidden or shown from the next call.
+- **K4 ID query.** `list_documents` with a `query` that is the id or urlId of a
+  hidden page does not return it, also not as the exact match; `fetch` opens it.
+- **K5 archived.** Archived pages in a hidden subtree are hidden;
+  `includeArchived` acts independently.
+- **K6 unreadable root.** Only roots the caller can read are expanded. A missing
+  or unreadable root hides nothing, and the response equals the one without the
+  configuration. A page the caller can read through its own membership stays
+  visible.
+- **K7 paging.** With unchanged wiki and the same parameters each matching
+  visible page appears exactly once. An `offset` is valid only with the same
+  parameters, `includeHidden` included.
+- **K8 unconfigured.** With the variable empty no filter is built, and responses
+  and `nextOffset` are identical to before; `includeHidden` changes nothing.
+
+Only these two search tools are affected, not the web UI or the REST API.

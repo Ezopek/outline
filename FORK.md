@@ -86,6 +86,11 @@ files are the main ones; many are shared with upstream code, so do not delete th
   `server/mcp/tools/comments.ts`, `server/mcp/tools/attachments.ts`. Retire with the engine.
 - **`search_lines`.** Literal line search tool. Files: `server/mcp/tools/searchLines.ts`,
   `server/mcp/tools/fetch.ts`. Retire when upstream offers an equivalent literal line search.
+- **Pages hidden from MCP search by default.** `MCP_SEARCH_HIDDEN_DOCUMENT_IDS` and the
+  `includeHidden` parameter of `search_lines` and the `query` branch of `list_documents`.
+  Files: `server/env.ts`, `server/utils/hiddenDocumentIds.ts`, `server/mcp/hiddenDocuments.ts`,
+  `server/mcp/tools/searchLines.ts`, `server/mcp/tools/documents.ts`. Retire when upstream
+  offers an equivalent default exclusion.
 - **`/mcp` input limits and request context.** `MCP_MAX_TOOL_INPUT_ELEMENTS` (100, set on
   upstream's `maxToolInputElements`) and the other input bounds, the request timeout, the
   audit attribution and request ID in the auth extra, and the abort of the SDK request when
