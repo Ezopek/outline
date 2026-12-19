@@ -114,8 +114,11 @@ Check each one after a sync and drop it when its condition holds.
 - `ws@npm:~8.17.1` → `^8.21.0`. `engine.io-client` and `socket.io-adapter` pin `~8.17.1`. Drop
   when both require `ws` ≥ 8.23.0.
 - `minimatch@npm:9.0.1` → `9.0.9`. `editorconfig` requests `9.0.1`. Drop when `editorconfig`
-  requires `minimatch` ≥ 11.0.8. `minimatch` 9.x and 10.x stay in build and CLI tools only (see
-  the alert triage on EZO-1687).
+  requires `minimatch` ≥ 11.0.8. `minimatch` 9.x (`glob` 10, `editorconfig`, `@swc/cli`) and 10.x
+  (`glob` 11, `workbox-build`) remain in `yarn.lock`: they are present in the production install
+  through `@bull-board/koa` → `@ladjs/koa-views` → `pretty` → `js-beautify`, but only its CLI
+  loads them, not the library call `pretty` makes, and the rest are build tools. Fixing them needs
+  a major bump of the parents (see the triage on EZO-1691).
 - Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.14`, `terser` `^5.51.3`, `rimraf` `^6.1.5`. Keep the floor as long as
   it is the fixed release.
 
