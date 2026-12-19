@@ -116,7 +116,7 @@ Check each one after a sync and drop it when its condition holds.
 - `minimatch@npm:9.0.1` → `9.0.9`. `editorconfig` requests `9.0.1`. Drop when `editorconfig`
   requires `minimatch` ≥ 11.0.8. `minimatch` 9.x and 10.x stay in build and CLI tools only (see
   the alert triage on EZO-1687).
-- Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.14`, `terser` `^5.51.3`. Keep the floor as long as
+- Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.14`, `terser` `^5.51.3`, `rimraf` `^6.1.5`. Keep the floor as long as
   it is the fixed release.
 
 Removed as obsolete: `ip-address@npm:10.1.0` (no `ip-address` left in `yarn.lock` after
