@@ -103,3 +103,21 @@ files are the main ones; many are shared with upstream code, so do not delete th
   `outline/outline`. Files: `.github/workflows/gate.yml`, `.github/workflows/ci.yml`,
   `.github/workflows/codeql-analysis.yml`, `scripts/publication-safeguards.test.py`. Retire
   never; re-apply the guards to every upstream workflow a release adds or changes.
+
+## Dependency resolutions
+
+`package.json` `resolutions` entries and the direct pins added to clear Dependabot alerts.
+Check each one after a sync and drop it when its condition holds.
+
+- `semver@npm:~7.5.4` → `^7.8.6` (ReDoS in range parsing). `@rushstack/node-core-library@4.0.2`
+  pins `~7.5.4`. Drop when `@rushstack/node-core-library` requires `semver` ≥ 7.8.6.
+- `ws@npm:~8.17.1` → `^8.21.0`. `engine.io-client` and `socket.io-adapter` pin `~8.17.1`. Drop
+  when both require `ws` ≥ 8.23.0.
+- `minimatch@npm:9.0.1` → `9.0.9`. `editorconfig` requests `9.0.1`. Drop when `editorconfig`
+  requires `minimatch` ≥ 11.0.8. `minimatch` 9.x and 10.x stay in build and CLI tools only (see
+  the alert triage on EZO-1687).
+- Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.14`, `terser` `^5.51.3`. Keep the floor as long as
+  it is the fixed release.
+
+Removed as obsolete: `ip-address@npm:10.1.0` (no `ip-address` left in `yarn.lock` after
+`socks` was updated).
