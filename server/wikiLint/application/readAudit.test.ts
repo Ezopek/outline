@@ -443,9 +443,42 @@ describe("recordReadAudit", () => {
   }
 
   afterEach(() => {
-    vi.useRealTimers();
+    // Restore the spies before the clock: they wrap the fake timer functions.
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
+
+  /**
+   * Installs fake timers and tracks the write-bound timers only. The audit
+   * code is the sole creator of a timer with this delay, so the check does not
+   * depend on timers that other code in a shared worker registers on the fake
+   * clock while the test runs.
+   *
+   * @returns a function that counts the bound timers not yet cleared.
+   */
+  function useFakeBoundTimers() {
+    vi.useFakeTimers();
+    const created: unknown[] = [];
+    const cleared = new Set<unknown>();
+    const set = globalThis.setTimeout;
+    const clear = globalThis.clearTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      ...args: Parameters<typeof setTimeout>
+    ) => {
+      const handle = set(...args);
+      if (args[1] === AUDIT_WRITE_BOUND_MS) {
+        created.push(handle);
+      }
+      return handle;
+    }) as typeof setTimeout);
+    vi.spyOn(globalThis, "clearTimeout").mockImplementation(((
+      handle: Parameters<typeof clearTimeout>[0]
+    ) => {
+      cleared.add(handle);
+      return clear(handle);
+    }) as typeof clearTimeout);
+    return () => created.filter((handle) => !cleared.has(handle)).length;
+  }
 
   it("writes one row with the bound as its statement timeout", async () => {
     const { rows, timeouts, warnings } = await record();
@@ -658,7 +691,7 @@ describe("recordReadAudit", () => {
   });
 
   it("times out at the bound and absorbs a late rejection", async () => {
-    vi.useFakeTimers();
+    const boundTimersLeft = useFakeBoundTimers();
     const warn = vi.spyOn(Logger, "warn").mockImplementation(() => undefined);
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
@@ -692,7 +725,7 @@ describe("recordReadAudit", () => {
       await pending;
       expect(settled).toBe(true);
       expect(warn.mock.calls).toEqual(diagnostic("timeout"));
-      expect(vi.getTimerCount()).toBe(0);
+      expect(boundTimersLeft()).toBe(0);
 
       reject(new Error("late"));
       vi.useRealTimers();
@@ -706,9 +739,9 @@ describe("recordReadAudit", () => {
   });
 
   it("clears the timer once the write settles", async () => {
-    vi.useFakeTimers();
+    const boundTimersLeft = useFakeBoundTimers();
     await record();
 
-    expect(vi.getTimerCount()).toBe(0);
+    expect(boundTimersLeft()).toBe(0);
   });
 });
