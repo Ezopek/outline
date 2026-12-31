@@ -119,7 +119,7 @@ Check each one after a sync and drop it when its condition holds.
   through `@bull-board/koa` → `@ladjs/koa-views` → `pretty` → `js-beautify`, but only its CLI
   loads them, not the library call `pretty` makes, and the rest are build tools. Fixing them needs
   a major bump of the parents (see the triage on EZO-1691).
-- Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.14`, `terser` `^5.51.3`, `rimraf` `^6.1.5`. Keep the floor as long as
+- Direct bumps: `vite` `~8.3.7`, `ws` `^7.5.16`, `terser` `^5.51.3`, `rimraf` `^6.1.5`. Keep the floor as long as
   it is the fixed release.
 
 Removed as obsolete: `ip-address@npm:10.1.0` (no `ip-address` left in `yarn.lock` after
